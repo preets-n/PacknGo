@@ -12,8 +12,8 @@ const timeInput = document.querySelector("#departure-time");
 const startPackingButton = document.querySelector("#start-packing");
 const countdownPill = document.querySelector("#countdown-pill");
 const countdownText = document.querySelector("#countdown-text");
+const checklistCountdownText = document.querySelector("#checklist-countdown-text");
 const departureForm = document.querySelector("#departure-form");
-const placeholderCard = document.querySelector("#checklist-placeholder");
 
 let selectedTrip = null;
 
@@ -39,7 +39,6 @@ function openDepartureScreen(tripId) {
     String(today.getDate()).padStart(2, "0")
   ].join("-");
   departureForm.hidden = false;
-  placeholderCard.hidden = true;
   selectScreen.hidden = true;
   departureScreen.hidden = false;
   updateDeparture();
@@ -76,21 +75,11 @@ function updateCountdown() {
   const hours = Math.floor((remainingMinutes % 1440) / 60);
   const minutes = remainingMinutes % 60;
 
-  countdownText.textContent = days > 0
+  const countdown = days > 0
     ? `Departing in ${days}d ${hours}h`
     : `Departing in ${hours}h ${minutes}m`;
-}
-
-function showChecklistPlaceholder() {
-  if (!tripState.tripId || !tripState.departureDateTime) {
-    return;
-  }
-
-  const departure = new Date(tripState.departureDateTime);
-  document.querySelector("#placeholder-trip-name").textContent = selectedTrip.name;
-  document.querySelector("#placeholder-departure").textContent = departure.toLocaleString();
-  departureForm.hidden = true;
-  placeholderCard.hidden = false;
+  countdownText.textContent = countdown;
+  checklistCountdownText.textContent = countdown;
 }
 
 checklistList.querySelectorAll(".trip-card").forEach((card) => {
@@ -133,6 +122,5 @@ document.querySelector("#back-to-select").addEventListener("click", () => {
 
 dateInput.addEventListener("input", updateDeparture);
 timeInput.addEventListener("input", updateDeparture);
-startPackingButton.addEventListener("click", showChecklistPlaceholder);
 
 window.setInterval(updateCountdown, 60000);

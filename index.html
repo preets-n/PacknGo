@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css">
     <script src="checklists.js" defer></script>
     <script src="departure.js" defer></script>
+    <script src="checklist-screen.js" defer></script>
   </head>
   <body>
     <main class="page">
@@ -79,11 +80,42 @@
           <button class="primary-button" id="start-packing" type="button" disabled>Let's pack →</button>
         </div>
 
-        <article class="placeholder-card" id="checklist-placeholder" aria-live="polite" hidden>
-          <h2 id="placeholder-trip-name"></h2>
-          <p id="placeholder-departure"></p>
-          <p>Checklist screen comes next.</p>
-        </article>
+      </section>
+
+      <section id="screen-checklist" class="checklist-screen" aria-label="Packing checklist" hidden>
+        <header class="global-brand global-brand--stacked">
+          <span class="global-brand-wordmark">PacknGo</span>
+          <div class="brand-dots" aria-hidden="true">
+            <span class="brand-dot"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot"></span>
+            <span class="brand-dot"></span>
+          </div>
+        </header>
+
+        <button class="back-button" id="back-to-departure" type="button" aria-label="Back to departure">
+          <span class="back-arrow" aria-hidden="true">←</span>
+          <span>Back</span>
+        </button>
+        <p class="selected-trip" id="checklist-trip-name"></p>
+
+        <div class="countdown-pill" id="checklist-countdown-pill" aria-live="polite" hidden>
+          <span class="countdown-dot" aria-hidden="true"></span>
+          <span id="checklist-countdown-text"></span>
+        </div>
+
+        <div class="checklist-progress">
+          <div class="progress-row">
+            <span id="packed-count"></span>
+            <span id="packed-percentage"></span>
+          </div>
+          <div class="progress-track" id="checklist-progressbar" role="progressbar" aria-label="Packing progress">
+            <div class="progress-fill" id="checklist-progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="checklist-categories" id="checklist-categories"></div>
       </section>
     </main>
   </body>
