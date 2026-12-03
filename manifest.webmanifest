@@ -1,0 +1,30 @@
+{
+  "name": "PacknGo",
+  "short_name": "PacknGo",
+  "description": "Pack without forgetting.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FCFAF3",
+  "theme_color": "#FCFAF3",
+  "icons": [
+    {
+      "src": "./assets/packngo-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/packngo-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/packngo-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

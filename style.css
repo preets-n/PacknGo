@@ -79,8 +79,10 @@ body {
 
 .brand-icon {
   display: block;
-  font-size: 32px;
-  line-height: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
 }
 
 .brand-wordmark {

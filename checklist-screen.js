@@ -823,3 +823,13 @@ donePackingButton.addEventListener("click", completeCurrentTrip);
 startNewTripButton.addEventListener("click", startNewTrip);
 updateTripCardItemCounts();
 updateMyTripsButton();
+
+if (
+  "serviceWorker" in navigator
+  && window.location.protocol === "https:"
+  && window.location.hostname === "preets-n.github.io"
+) {
+  navigator.serviceWorker.register("./sw.js").catch((error) => {
+    console.error("PacknGo could not register its service worker.", error);
+  });
+}
