@@ -306,20 +306,33 @@ input:focus-visible {
   font: inherit;
 }
 
-.calendar-note {
-  display: grid;
-  gap: 4px;
+.calendar-button {
+  width: 100%;
+  min-height: 48px;
   margin: 22px 0;
-  padding: 14px 16px;
-  border-left: 4px solid var(--blueberry);
+  padding: 12px 16px;
+  border: 1.5px solid var(--blueberry);
   border-radius: 10px;
   background: var(--surface);
   color: var(--blueberry);
-  line-height: 1.45;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.calendar-note span {
-  font-size: 14px;
+.calendar-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.calendar-button--saved {
+  min-height: 0;
+  padding: 4px 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
 }
 
 .primary-button {

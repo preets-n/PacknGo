@@ -10,12 +10,77 @@ const selectedTripName = document.querySelector("#selected-trip-name");
 const dateInput = document.querySelector("#departure-date");
 const timeInput = document.querySelector("#departure-time");
 const startPackingButton = document.querySelector("#start-packing");
+const saveCalendarButton = document.querySelector("#save-calendar");
 const countdownPill = document.querySelector("#countdown-pill");
 const countdownText = document.querySelector("#countdown-text");
 const checklistCountdownText = document.querySelector("#checklist-countdown-text");
 const departureForm = document.querySelector("#departure-form");
 
 let selectedTrip = null;
+let savedCalendarEventKey = null;
+
+function createCalendarIcs() {
+  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
+  if (!checklist || !tripState.departureDateTime || !dateInput.value || !timeInput.value) {
+    throw new Error("A trip and a valid departure date and time are required to create a calendar event.");
+  }
+
+  const [year, month, day] = dateInput.value.split("-").map(Number);
+  const [hour, minute] = timeInput.value.split(":").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const formatDateTime = (date) => (
+    `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, "0")}${String(date.getUTCDate()).padStart(2, "0")}`
+    + `T${String(date.getUTCHours()).padStart(2, "0")}${String(date.getUTCMinutes()).padStart(2, "0")}00`
+  );
+  const escapeText = (text) => text
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\n|\r/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+  const dtstamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const eventId = `${tripState.tripId}-${Date.now()}@packngo.local`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//PacknGo//Calendar Event//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${eventId}`,
+    `DTSTAMP:${dtstamp}`,
+    `DTSTART:${formatDateTime(start)}`,
+    `DTEND:${formatDateTime(end)}`,
+    `SUMMARY:${escapeText(`PacknGo — ${checklist.name} departs`)}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT30M",
+    `DESCRIPTION:${escapeText("30 minutes to go — finish packing!")}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ];
+
+  return `${lines.join("\r\n")}\r\n`;
+}
+
+function downloadCalendarEvent() {
+  const calendarFile = new Blob([createCalendarIcs()], { type: "text/calendar;charset=utf-8" });
+  const downloadUrl = URL.createObjectURL(calendarFile);
+  const downloadLink = document.createElement("a");
+  const dateStamp = dateInput.value.replace(/-/g, "");
+
+  downloadLink.href = downloadUrl;
+  downloadLink.download = `packngo-${tripState.tripId}-${dateStamp}.ics`;
+  downloadLink.hidden = true;
+  document.body.append(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+
+  savedCalendarEventKey = `${tripState.tripId}|${tripState.departureDateTime}`;
+  saveCalendarButton.textContent = "Saved to calendar ✓ set your 30-min alert there too";
+  saveCalendarButton.classList.add("calendar-button--saved");
+}
 
 function openDepartureScreen(tripId) {
   const isSameTrip = tripState.tripId === tripId;
@@ -56,7 +121,17 @@ function updateDeparture() {
     : null;
 
   startPackingButton.disabled = !tripState.departureDateTime;
+  saveCalendarButton.disabled = !tripState.departureDateTime;
   countdownPill.hidden = !tripState.departureDateTime;
+
+  const eventKey = tripState.departureDateTime
+    ? `${tripState.tripId}|${tripState.departureDateTime}`
+    : null;
+  if (savedCalendarEventKey !== eventKey) {
+    savedCalendarEventKey = null;
+    saveCalendarButton.textContent = "Save to calendar 📅";
+    saveCalendarButton.classList.remove("calendar-button--saved");
+  }
 
   if (tripState.departureDateTime) {
     updateCountdown();
@@ -123,5 +198,6 @@ document.querySelector("#back-to-select").addEventListener("click", () => {
 
 dateInput.addEventListener("input", updateDeparture);
 timeInput.addEventListener("input", updateDeparture);
+saveCalendarButton.addEventListener("click", downloadCalendarEvent);
 
 window.setInterval(updateCountdown, 60000);
