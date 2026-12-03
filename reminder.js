@@ -21,11 +21,11 @@ const reminderState = {
 let reminderReturnFocus = null;
 
 function getActiveReminderScheduleKey() {
-  if (!tripState.tripId || !tripState.departureDateTime) {
+  if (!currentTrip) {
     return null;
   }
 
-  return `${tripState.tripId}|${tripState.departureDateTime}`;
+  return `${currentTrip.id}|${currentTrip.departureISO}`;
 }
 
 function closeReminderSheet() {
@@ -65,8 +65,8 @@ function syncReminderSchedule() {
 }
 
 function getUncheckedReminderItems(itemIds) {
-  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
-  if (!checklist) {
+  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
+  if (!currentTrip || !checklist) {
     return [];
   }
 
@@ -229,8 +229,8 @@ function checkReminderClock() {
     return;
   }
 
-  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
-  const departureTime = new Date(tripState.departureDateTime).getTime();
+  const checklist = checklists.find((entry) => entry.id === currentTrip.checklistId);
+  const departureTime = new Date(currentTrip.departureISO).getTime();
   const now = Date.now();
   if (now < departureTime - REMINDER_LEAD_TIME_MS || now > departureTime) {
     return;
@@ -277,7 +277,7 @@ reminderItems.addEventListener("click", (event) => {
 
 reminderOkButton.addEventListener("click", closeReminderSheet);
 
-window.addEventListener("packngo:new-trip", () => {
+window.addEventListener("packngo:leave-trip", () => {
   resetReminderSchedule(null);
 });
 

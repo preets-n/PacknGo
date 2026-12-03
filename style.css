@@ -159,6 +159,20 @@ h1 {
   gap: 14px;
 }
 
+.my-trips-button {
+  display: block;
+  min-height: 44px;
+  margin: 18px auto 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 .trip-card {
   display: flex;
   min-height: 88px;
@@ -370,6 +384,28 @@ input:focus-visible {
   justify-content: space-between;
   gap: 12px;
   font-size: 14px;
+}
+
+.saved-status {
+  color: var(--faint);
+  font-size: 11px;
+  opacity: 0;
+}
+
+.saved-status--visible {
+  animation: saved-status-fade 1s ease-in-out;
+}
+
+@keyframes saved-status-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  15%,
+  85% {
+    opacity: 1;
+  }
 }
 
 .progress-track {
@@ -592,6 +628,95 @@ input:focus-visible {
   animation: reminder-sheet-rise 220ms ease-out;
 }
 
+.trips-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.trips-close-button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.trips-empty-state {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.trips-list {
+  display: grid;
+  gap: 10px;
+}
+
+.trip-history-row {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.trip-history-resume {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-template-columns: 4px minmax(0, 1fr);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.trip-history-stripe {
+  background: var(--trip-color);
+}
+
+.trip-history-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  padding: 12px;
+}
+
+.trip-history-name {
+  overflow: hidden;
+  font-family: "Jost", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trip-history-date,
+.trip-history-progress {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.trip-history-delete {
+  width: 44px;
+  flex: 0 0 44px;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font-size: 18px;
+  cursor: pointer;
+}
+
 .reminder-title {
   margin: 0;
   font-family: "Jost", sans-serif;
@@ -680,6 +805,11 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .reminder-sheet {
     animation: none;
+  }
+
+  .saved-status--visible {
+    animation: none;
+    opacity: 1;
   }
 }
 

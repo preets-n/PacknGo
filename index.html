@@ -10,12 +10,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&amp;family=Figtree:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <script src="checklists.js" defer></script>
+    <script src="trips.js" defer></script>
     <script src="departure.js" defer></script>
     <script src="checklist-screen.js" defer></script>
     <script src="reminder.js" defer></script>
   </head>
   <body>
     <main class="page">
+      <p class="checklist-storage-error" id="checklist-storage-error" role="alert" hidden></p>
       <section id="screen-select" aria-label="Choose a trip checklist">
         <header class="page-header">
           <div class="brand-header">
@@ -33,6 +35,7 @@
         </header>
 
         <div class="trip-list" id="checklist-list"></div>
+        <button class="my-trips-button" id="my-trips-button" type="button">My trips · <span id="my-trips-count">0</span></button>
       </section>
 
       <section id="screen-departure" class="departure-screen" aria-labelledby="departure-title" hidden>
@@ -97,7 +100,6 @@
           <span>Back</span>
         </button>
         <p class="selected-trip" id="checklist-trip-name"></p>
-        <p class="checklist-storage-error" id="checklist-storage-error" role="alert" hidden></p>
 
         <div class="countdown-pill" id="checklist-countdown-pill" aria-live="polite" hidden>
           <span class="countdown-dot" aria-hidden="true"></span>
@@ -108,6 +110,7 @@
           <div class="progress-row">
             <span id="packed-count"></span>
             <span id="packed-percentage"></span>
+            <span class="saved-status" id="saved-status" aria-live="polite"></span>
           </div>
           <div class="progress-track" id="checklist-progressbar" role="progressbar" aria-label="Packing progress">
             <div class="progress-fill" id="checklist-progress-fill"></div>
@@ -133,6 +136,24 @@
         <p class="reminder-subtitle" id="reminder-subtitle">Still unchecked — did you grab these?</p>
         <div class="reminder-items" id="reminder-items"></div>
         <button class="reminder-ok-button" id="reminder-ok" type="button" hidden>OK</button>
+      </section>
+    </div>
+
+    <div class="reminder-overlay trips-overlay" id="trips-overlay" hidden>
+      <section
+        class="reminder-sheet trips-sheet"
+        id="trips-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trips-title"
+        tabindex="-1"
+      >
+        <div class="trips-sheet-header">
+          <h2 class="reminder-title" id="trips-title">My trips</h2>
+          <button class="trips-close-button" id="close-trips" type="button">Close</button>
+        </div>
+        <p class="trips-empty-state" id="trips-empty-state" hidden>No trips yet — pick one to begin.</p>
+        <div class="trips-list" id="trips-list"></div>
       </section>
     </div>
   </body>

@@ -1,88 +1,32 @@
-const CHECKLIST_PROGRESS_STORAGE_KEY = "packngoChecklistProgress";
 const USER_CHECKLIST_TEMPLATES_STORAGE_KEY = "packngoUserChecklistTemplates";
 
 const checklistView = document.querySelector("#screen-checklist");
 const checklistCategoryList = document.querySelector("#checklist-categories");
 const checklistTripName = document.querySelector("#checklist-trip-name");
 const checklistCountdownPill = document.querySelector("#checklist-countdown-pill");
-const checklistStorageError = document.querySelector("#checklist-storage-error");
 const packedCount = document.querySelector("#packed-count");
 const packedPercentage = document.querySelector("#packed-percentage");
 const checklistProgressbar = document.querySelector("#checklist-progressbar");
 const checklistProgressFill = document.querySelector("#checklist-progress-fill");
 const backToDepartureButton = document.querySelector("#back-to-departure");
 const startNewTripButton = document.querySelector("#start-new-trip");
+const savedStatus = document.querySelector("#saved-status");
+const myTripsButton = document.querySelector("#my-trips-button");
+const myTripsCount = document.querySelector("#my-trips-count");
+const tripsOverlay = document.querySelector("#trips-overlay");
+const tripsSheet = document.querySelector("#trips-sheet");
+const tripsList = document.querySelector("#trips-list");
+const tripsEmptyState = document.querySelector("#trips-empty-state");
+const closeTripsButton = document.querySelector("#close-trips");
 
-const checkedItemIdsByChecklist = loadCheckedItemIdsByChecklist();
 const userChecklistTemplates = loadUserChecklistTemplates();
 
 const checklistState = {
   tripId: null,
-  checkedItemIds: new Set(),
-  hiddenItemIds: new Set()
+  checkedItemIds: new Set()
 };
 
-function reportStorageError(operation, storageKey, error) {
-  console.error(`PacknGo could not ${operation} ${storageKey} in localStorage.`, error);
-  checklistStorageError.textContent = "Saved checklist data could not be accessed. Some changes may not persist.";
-  checklistStorageError.hidden = false;
-}
-
-function readStoredObject(storageKey) {
-  let serialized;
-  try {
-    serialized = window.localStorage.getItem(storageKey);
-  } catch (error) {
-    reportStorageError("read", storageKey, error);
-    return {};
-  }
-
-  if (serialized === null) {
-    return {};
-  }
-
-  try {
-    const storedObject = JSON.parse(serialized);
-    if (!storedObject || typeof storedObject !== "object" || Array.isArray(storedObject)) {
-      throw new TypeError("Expected the saved value to be an object.");
-    }
-    return storedObject;
-  } catch (error) {
-    reportStorageError("parse", storageKey, error);
-    return {};
-  }
-}
-
-function writeStoredObject(storageKey, value) {
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(value));
-  } catch (error) {
-    reportStorageError("save", storageKey, error);
-  }
-}
-
-function loadCheckedItemIdsByChecklist() {
-  const storedProgress = readStoredObject(CHECKLIST_PROGRESS_STORAGE_KEY);
-  const progressByChecklist = {};
-
-  checklists.forEach((checklist) => {
-    const checkedItemIds = storedProgress[checklist.id];
-    if (checkedItemIds === undefined) {
-      progressByChecklist[checklist.id] = [];
-      return;
-    }
-
-    if (!Array.isArray(checkedItemIds) || checkedItemIds.some((itemId) => typeof itemId !== "string")) {
-      reportStorageError("parse", CHECKLIST_PROGRESS_STORAGE_KEY, new TypeError(`Invalid checked items for ${checklist.id}.`));
-      progressByChecklist[checklist.id] = [];
-      return;
-    }
-
-    progressByChecklist[checklist.id] = checkedItemIds;
-  });
-
-  return progressByChecklist;
-}
+let savedStatusTimeout = null;
 
 function loadUserChecklistTemplates() {
   const storedTemplates = readStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY);
@@ -142,11 +86,12 @@ function getChecklistTemplateItems(checklist) {
 
 function getChecklistItems(checklist) {
   const templateItems = getChecklistTemplateItems(checklist);
-  if (checklistState.tripId !== checklist.id) {
+  if (!currentTrip || currentTrip.checklistId !== checklist.id) {
     return templateItems;
   }
 
-  return templateItems.filter(({ itemId }) => !checklistState.hiddenItemIds.has(itemId));
+  const removedIds = new Set(currentTrip.removedIds);
+  return templateItems.filter(({ itemId }) => !removedIds.has(itemId));
 }
 
 function updateTripCardItemCounts() {
@@ -160,6 +105,110 @@ function updateTripCardItemCounts() {
 
     subtitle.textContent = `${categoryCount} ${categoryLabel} · ${itemCount} ${itemLabel}`;
   });
+}
+
+function getTripProgress(trip) {
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  if (!checklist) {
+    return { packed: 0, total: 0, percentage: 0 };
+  }
+
+  const removedIds = new Set(trip.removedIds);
+  const items = getChecklistTemplateItems(checklist).filter(({ itemId }) => !removedIds.has(itemId));
+  const checkedIds = new Set(trip.checkedIds);
+  const packed = items.reduce((count, { itemId }) => count + Number(checkedIds.has(itemId)), 0);
+
+  return {
+    packed,
+    total: items.length,
+    percentage: items.length === 0 ? 0 : Math.round((packed / items.length) * 100)
+  };
+}
+
+function formatTripDeparture(departureISO) {
+  const departure = new Date(departureISO);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  }).formatToParts(departure);
+  const part = (type) => parts.find((entry) => entry.type === type).value;
+
+  return `${part("weekday")} ${part("month")} ${part("day")}, ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
+}
+
+function updateMyTripsButton() {
+  myTripsCount.textContent = String(trips.filter((trip) => trip.status === "active").length);
+}
+
+function renderMyTrips() {
+  const activeTrips = trips.filter((trip) => trip.status === "active").slice().reverse();
+  tripsList.replaceChildren();
+  tripsEmptyState.hidden = activeTrips.length > 0;
+
+  activeTrips.forEach((trip) => {
+    const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+    if (!checklist) {
+      return;
+    }
+
+    const title = trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
+    const progress = getTripProgress(trip);
+    const row = document.createElement("article");
+    row.className = "trip-history-row";
+    row.style.setProperty("--trip-color", checklist.color);
+
+    const resumeButton = document.createElement("button");
+    resumeButton.className = "trip-history-resume";
+    resumeButton.type = "button";
+    resumeButton.dataset.tripId = trip.id;
+    resumeButton.setAttribute("aria-label", `Resume ${title}, departing ${formatTripDeparture(trip.departureISO)}`);
+
+    const stripe = document.createElement("span");
+    stripe.className = "trip-history-stripe";
+    stripe.setAttribute("aria-hidden", "true");
+
+    const copy = document.createElement("span");
+    copy.className = "trip-history-copy";
+
+    const name = document.createElement("span");
+    name.className = "trip-history-name";
+    name.textContent = title;
+
+    const date = document.createElement("span");
+    date.className = "trip-history-date";
+    date.textContent = formatTripDeparture(trip.departureISO);
+
+    const progressText = document.createElement("span");
+    progressText.className = "trip-history-progress";
+    progressText.textContent = `${progress.packed} of ${progress.total} · ${progress.percentage}%`;
+
+    copy.append(name, date, progressText);
+    resumeButton.append(stripe, copy);
+
+    const deleteButton = document.createElement("button");
+    deleteButton.className = "trip-history-delete";
+    deleteButton.type = "button";
+    deleteButton.dataset.deleteTripId = trip.id;
+    deleteButton.setAttribute("aria-label", `Delete ${title}`);
+    deleteButton.textContent = "✕";
+
+    row.append(resumeButton, deleteButton);
+    tripsList.append(row);
+  });
+}
+
+function showSavedStatus() {
+  window.clearTimeout(savedStatusTimeout);
+  savedStatus.textContent = "Saved ✓";
+  savedStatus.classList.remove("saved-status--visible");
+  void savedStatus.offsetWidth;
+  savedStatus.classList.add("saved-status--visible");
+  savedStatusTimeout = window.setTimeout(() => {
+    savedStatus.classList.remove("saved-status--visible");
+  }, 1000);
 }
 
 function createChecklistItemEntry(item, itemId, userAdded) {
@@ -296,47 +345,100 @@ function updateChecklistProgress(checklist) {
   checklistProgressbar.setAttribute("aria-valuetext", `${packedItems} of ${totalItems} packed (${percentage}%)`);
 }
 
-function persistCheckedItems() {
-  checkedItemIdsByChecklist[checklistState.tripId] = Array.from(checklistState.checkedItemIds);
-  writeStoredObject(CHECKLIST_PROGRESS_STORAGE_KEY, checkedItemIdsByChecklist);
+function persistCurrentTripState(showStatus = true) {
+  if (!currentTrip) {
+    console.error("Could not save checklist progress without an active trip.");
+    return false;
+  }
+
+  currentTrip.checkedIds = Array.from(checklistState.checkedItemIds);
+  const saved = saveTrips();
+  if (saved && showStatus) {
+    showSavedStatus();
+  }
+  return saved;
 }
 
-function initializeChecklistStateForTrip(tripId) {
-  const checklist = checklists.find((entry) => entry.id === tripId);
+function initializeChecklistStateForTrip(trip) {
+  const checklist = trip && checklists.find((entry) => entry.id === trip.checklistId);
   if (!checklist) {
-    console.error(`Could not initialize checklist state for trip ${tripId}.`);
+    console.error(`Could not initialize checklist state for trip ${trip ? trip.id : "unknown"}.`);
     return;
   }
 
-  if (checklistState.tripId === checklist.id) {
+  if (checklistState.tripId === trip.id) {
     return;
   }
 
-  checklistState.tripId = checklist.id;
-  checklistState.checkedItemIds = new Set(checkedItemIdsByChecklist[checklist.id]);
-  checklistState.hiddenItemIds = new Set();
+  checklistState.tripId = trip.id;
+  checklistState.checkedItemIds = new Set(trip.checkedIds);
   checklistTripName.textContent = checklist.name;
   renderChecklistCategories(checklist);
 }
 
-function openChecklistScreen() {
-  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
-  if (!checklist || !tripState.departureDateTime) {
+function displayChecklistScreen() {
+  if (!currentTrip) {
     return;
   }
 
-  initializeChecklistStateForTrip(checklist.id);
+  const checklist = checklists.find((entry) => entry.id === currentTrip.checklistId);
+  if (!checklist) {
+    console.error(`Could not open checklist for trip ${currentTrip.id}.`);
+    return;
+  }
+
+  initializeChecklistStateForTrip(currentTrip);
   updateChecklistProgress(checklist);
   updateCountdown();
   checklistCountdownPill.hidden = false;
+  selectScreen.hidden = true;
   departureScreen.hidden = true;
   checklistView.hidden = false;
   backToDepartureButton.focus();
 }
 
+function openChecklistScreen() {
+  const checklist = checklists.find((entry) => entry.id === departureDraft.checklistId);
+  if (!checklist || !departureDraft.departureISO) {
+    return;
+  }
+
+  if (currentTrip && currentTrip.checklistId === checklist.id) {
+    if (!updateTripDeparture(currentTrip, checklist.id, departureDraft.departureISO)) {
+      return;
+    }
+  } else {
+    currentTrip = createTrip(checklist.id, departureDraft.departureISO);
+    if (!currentTrip) {
+      return;
+    }
+  }
+
+  displayChecklistScreen();
+  updateMyTripsButton();
+  showSavedStatus();
+}
+
+function resumeTrip(tripId) {
+  const trip = trips.find((entry) => entry.id === tripId && entry.status === "active");
+  if (!trip) {
+    console.error(`Could not resume active trip ${tripId}.`);
+    return;
+  }
+
+  currentTrip = trip;
+  departureDraft.checklistId = trip.checklistId;
+  departureDraft.departureISO = trip.departureISO;
+  selectedTrip = checklists.find((entry) => entry.id === trip.checklistId);
+  selectedTripName.textContent = selectedTrip.name;
+  setDepartureInputsFromISO(trip.departureISO);
+  closeTripsSheet(false);
+  displayChecklistScreen();
+}
+
 function setChecklistItemChecked(itemId, isChecked) {
-  const checklist = checklists.find((entry) => entry.id === checklistState.tripId);
-  if (!checklist) {
+  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
+  if (!currentTrip || !checklist) {
     console.error(`Could not update checklist item ${itemId} without an active checklist.`);
     return;
   }
@@ -354,7 +456,7 @@ function setChecklistItemChecked(itemId, isChecked) {
     itemRow.querySelector(".item-checkbox").textContent = isChecked ? "✓" : "";
   }
 
-  persistCheckedItems();
+  persistCurrentTripState();
   updateChecklistProgress(checklist);
 }
 
@@ -363,18 +465,21 @@ function toggleChecklistItem(itemRow) {
 }
 
 function hideChecklistItemForTrip(itemId) {
-  const checklist = checklists.find((entry) => entry.id === checklistState.tripId);
-  if (!checklist || !getChecklistItems(checklist).some((entry) => entry.itemId === itemId)) {
+  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
+  if (!currentTrip || !checklist || !getChecklistItems(checklist).some((entry) => entry.itemId === itemId)) {
     return;
   }
 
-  checklistState.hiddenItemIds.add(itemId);
+  if (!currentTrip.removedIds.includes(itemId)) {
+    currentTrip.removedIds.push(itemId);
+  }
   const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
     .find((row) => row.dataset.itemId === itemId);
   if (itemRow) {
     itemRow.closest(".checklist-item-entry").remove();
   }
 
+  persistCurrentTripState();
   updateChecklistProgress(checklist);
 }
 
@@ -413,7 +518,7 @@ function addUserChecklistItem(form) {
     name: itemName
   };
   userItems.push(item);
-  writeStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY, userChecklistTemplates);
+  const saved = writeStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY, userChecklistTemplates);
 
   const categoryItems = form.closest(".category-items");
   categoryItems.insertBefore(createChecklistItemEntry(item, item.id, true), form);
@@ -421,10 +526,18 @@ function addUserChecklistItem(form) {
   input.focus();
   updateChecklistProgress(checklist);
   updateTripCardItemCounts();
+  if (saved) {
+    showSavedStatus();
+  }
 }
 
 function deleteUserChecklistItem(deleteButton) {
-  const checklistId = checklistState.tripId;
+  const checklistId = currentTrip && currentTrip.checklistId;
+  if (!checklistId) {
+    console.error("Could not delete a user item without an active trip.");
+    return;
+  }
+
   const itemId = deleteButton.dataset.itemId;
   const userItems = userChecklistTemplates[checklistId];
   const itemIndex = userItems.findIndex((item) => item.id === itemId);
@@ -441,47 +554,84 @@ function deleteUserChecklistItem(deleteButton) {
 
   userItems.splice(itemIndex, 1);
   checklistState.checkedItemIds.delete(itemId);
-  persistCheckedItems();
-  writeStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY, userChecklistTemplates);
+  currentTrip.removedIds = currentTrip.removedIds.filter((removedId) => removedId !== itemId);
+  const tripSaved = persistCurrentTripState(false);
+  const templateSaved = writeStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY, userChecklistTemplates);
   deleteButton.closest(".checklist-item-entry").remove();
 
   const checklist = checklists.find((entry) => entry.id === checklistId);
   updateChecklistProgress(checklist);
   updateTripCardItemCounts();
+  if (tripSaved && templateSaved) {
+    showSavedStatus();
+  }
 }
 
 function startNewTrip() {
-  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
-  if (!checklist) {
-    console.error("Could not start a new trip without an active checklist.");
+  if (!currentTrip) {
+    console.error("Could not leave the current trip because no trip is active.");
     return;
   }
 
-  if (!window.confirm("Start a new trip? Checked and removed items for this trip will be reset.")) {
-    return;
-  }
-
-  checkedItemIdsByChecklist[checklist.id] = [];
-  writeStoredObject(CHECKLIST_PROGRESS_STORAGE_KEY, checkedItemIdsByChecklist);
-  checklistState.checkedItemIds.clear();
-  checklistState.hiddenItemIds.clear();
-  checklistState.tripId = null;
-  tripState.tripId = null;
-  tripState.departureDateTime = null;
+  currentTrip = null;
+  departureDraft.checklistId = null;
+  departureDraft.departureISO = null;
   dateInput.value = "";
   timeInput.value = "";
-  startPackingButton.disabled = true;
-  countdownPill.hidden = true;
+  updateDeparture();
   checklistCountdownPill.hidden = true;
-  countdownText.textContent = "";
   checklistCountdownText.textContent = "";
   departureForm.hidden = false;
-  window.dispatchEvent(new Event("packngo:new-trip"));
+  window.dispatchEvent(new Event("packngo:leave-trip"));
   checklistView.hidden = true;
   departureScreen.hidden = true;
   selectScreen.hidden = false;
+  updateMyTripsButton();
+  document.querySelector(".trip-card").focus();
+}
 
-  document.getElementById(`${checklist.id}-title`).closest(".trip-card").focus();
+function openTripsSheet() {
+  renderMyTrips();
+  tripsOverlay.hidden = false;
+  tripsSheet.focus();
+}
+
+function closeTripsSheet(restoreFocus = true) {
+  tripsOverlay.hidden = true;
+  if (restoreFocus) {
+    myTripsButton.focus();
+  }
+}
+
+function deleteMyTrip(tripId) {
+  const trip = trips.find((entry) => entry.id === tripId);
+  if (!trip) {
+    console.error(`Could not find trip ${tripId} to delete.`);
+    return;
+  }
+
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  if (!checklist) {
+    console.error(`Could not delete trip ${tripId} because its checklist is missing.`);
+    return;
+  }
+  const title = trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
+  if (!window.confirm(`Delete "${title}" permanently?`)) {
+    return;
+  }
+
+  if (!deleteTripById(tripId)) {
+    return;
+  }
+  if (currentTrip && currentTrip.id === tripId) {
+    currentTrip = null;
+    checklistState.tripId = null;
+    departureDraft.checklistId = null;
+    departureDraft.departureISO = null;
+    window.dispatchEvent(new Event("packngo:leave-trip"));
+  }
+  renderMyTrips();
+  updateMyTripsButton();
 }
 
 checklistCategoryList.addEventListener("click", (event) => {
@@ -527,12 +677,41 @@ checklistCategoryList.addEventListener("submit", (event) => {
   addUserChecklistItem(form);
 });
 
+myTripsButton.addEventListener("click", openTripsSheet);
+closeTripsButton.addEventListener("click", () => closeTripsSheet());
+tripsOverlay.addEventListener("click", (event) => {
+  if (event.target === tripsOverlay) {
+    closeTripsSheet();
+  }
+});
+tripsList.addEventListener("click", (event) => {
+  const deleteButton = event.target.closest("[data-delete-trip-id]");
+  if (deleteButton) {
+    deleteMyTrip(deleteButton.dataset.deleteTripId);
+    return;
+  }
+
+  const resumeButton = event.target.closest(".trip-history-resume");
+  if (resumeButton) {
+    resumeTrip(resumeButton.dataset.tripId);
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !tripsOverlay.hidden) {
+    closeTripsSheet();
+  }
+});
+
 backToDepartureButton.addEventListener("click", () => {
   checklistView.hidden = true;
   departureScreen.hidden = false;
+  if (currentTrip) {
+    setDepartureInputsFromISO(currentTrip.departureISO);
+  }
   startPackingButton.focus();
 });
 
 startPackingButton.addEventListener("click", openChecklistScreen);
 startNewTripButton.addEventListener("click", startNewTrip);
 updateTripCardItemCounts();
+updateMyTripsButton();

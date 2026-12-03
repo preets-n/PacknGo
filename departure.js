@@ -1,6 +1,6 @@
-const tripState = {
-  tripId: null,
-  departureDateTime: null
+const departureDraft = {
+  checklistId: null,
+  departureISO: null
 };
 
 const checklistList = document.querySelector("#checklist-list");
@@ -20,8 +20,8 @@ let selectedTrip = null;
 let savedCalendarEventKey = null;
 
 function createCalendarIcs() {
-  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
-  if (!checklist || !tripState.departureDateTime || !dateInput.value || !timeInput.value) {
+  const checklist = checklists.find((entry) => entry.id === departureDraft.checklistId);
+  if (!checklist || !departureDraft.departureISO || !dateInput.value || !timeInput.value) {
     throw new Error("A trip and a valid departure date and time are required to create a calendar event.");
   }
 
@@ -39,7 +39,7 @@ function createCalendarIcs() {
     .replace(/,/g, "\\,")
     .replace(/;/g, "\\;");
   const dtstamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-  const eventId = `${tripState.tripId}-${Date.now()}@packngo.local`;
+  const eventId = `${departureDraft.checklistId}-${Date.now()}@packngo.local`;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -70,33 +70,40 @@ function downloadCalendarEvent() {
   const dateStamp = dateInput.value.replace(/-/g, "");
 
   downloadLink.href = downloadUrl;
-  downloadLink.download = `packngo-${tripState.tripId}-${dateStamp}.ics`;
+  downloadLink.download = `packngo-${departureDraft.checklistId}-${dateStamp}.ics`;
   downloadLink.hidden = true;
   document.body.append(downloadLink);
   downloadLink.click();
   downloadLink.remove();
   window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
 
-  savedCalendarEventKey = `${tripState.tripId}|${tripState.departureDateTime}`;
+  savedCalendarEventKey = `${departureDraft.checklistId}|${departureDraft.departureISO}`;
   saveCalendarButton.textContent = "Saved to calendar ✓ set your 30-min alert there too";
   saveCalendarButton.classList.add("calendar-button--saved");
 }
 
 function openDepartureScreen(tripId) {
-  const isSameTrip = tripState.tripId === tripId;
   selectedTrip = checklists.find((checklist) => checklist.id === tripId);
   if (!selectedTrip) {
     return;
   }
 
-  if (!isSameTrip) {
-    tripState.tripId = selectedTrip.id;
-    tripState.departureDateTime = null;
+  if (currentTrip && currentTrip.checklistId !== selectedTrip.id) {
+    currentTrip = null;
+  }
+
+  if (currentTrip && currentTrip.checklistId === selectedTrip.id) {
+    departureDraft.checklistId = currentTrip.checklistId;
+    departureDraft.departureISO = currentTrip.departureISO;
+    setDepartureInputsFromISO(currentTrip.departureISO);
+    initializeChecklistStateForTrip(currentTrip);
+  } else {
+    departureDraft.checklistId = selectedTrip.id;
+    departureDraft.departureISO = null;
     dateInput.value = "";
     timeInput.value = "";
   }
 
-  initializeChecklistStateForTrip(selectedTrip.id);
   selectedTripName.textContent = selectedTrip.name;
   const today = new Date();
   dateInput.min = [
@@ -116,16 +123,16 @@ function updateDeparture() {
   const time = timeInput.value;
   const departure = date && time ? new Date(`${date}T${time}`) : null;
 
-  tripState.departureDateTime = departure && !Number.isNaN(departure.getTime())
+  departureDraft.departureISO = departure && !Number.isNaN(departure.getTime())
     ? departure.toISOString()
     : null;
 
-  startPackingButton.disabled = !tripState.departureDateTime;
-  saveCalendarButton.disabled = !tripState.departureDateTime;
-  countdownPill.hidden = !tripState.departureDateTime;
+  startPackingButton.disabled = !departureDraft.departureISO;
+  saveCalendarButton.disabled = !departureDraft.departureISO;
+  countdownPill.hidden = !departureDraft.departureISO;
 
-  const eventKey = tripState.departureDateTime
-    ? `${tripState.tripId}|${tripState.departureDateTime}`
+  const eventKey = departureDraft.departureISO
+    ? `${departureDraft.checklistId}|${departureDraft.departureISO}`
     : null;
   if (savedCalendarEventKey !== eventKey) {
     savedCalendarEventKey = null;
@@ -133,19 +140,30 @@ function updateDeparture() {
     saveCalendarButton.classList.remove("calendar-button--saved");
   }
 
-  if (tripState.departureDateTime) {
+  if (departureDraft.departureISO) {
     updateCountdown();
   }
 }
 
+function setDepartureInputsFromISO(departureISO) {
+  const departure = new Date(departureISO);
+  dateInput.value = [
+    departure.getFullYear(),
+    String(departure.getMonth() + 1).padStart(2, "0"),
+    String(departure.getDate()).padStart(2, "0")
+  ].join("-");
+  timeInput.value = `${String(departure.getHours()).padStart(2, "0")}:${String(departure.getMinutes()).padStart(2, "0")}`;
+  updateDeparture();
+}
+
 function updateCountdown() {
-  if (!tripState.departureDateTime) {
+  if (!departureDraft.departureISO) {
     return;
   }
 
   const remainingMinutes = Math.max(
     0,
-    Math.floor((new Date(tripState.departureDateTime).getTime() - Date.now()) / 60000)
+    Math.floor((new Date(departureDraft.departureISO).getTime() - Date.now()) / 60000)
   );
   const days = Math.floor(remainingMinutes / 1440);
   const hours = Math.floor((remainingMinutes % 1440) / 60);
@@ -190,6 +208,13 @@ checklistList.addEventListener("keydown", (event) => {
 });
 
 document.querySelector("#back-to-select").addEventListener("click", () => {
+  currentTrip = null;
+  departureDraft.checklistId = null;
+  departureDraft.departureISO = null;
+  dateInput.value = "";
+  timeInput.value = "";
+  updateDeparture();
+  window.dispatchEvent(new Event("packngo:leave-trip"));
   departureScreen.hidden = true;
   selectScreen.hidden = false;
   const selectedCard = document.querySelector(`#${selectedTrip.id}-title`).closest(".trip-card");

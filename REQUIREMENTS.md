@@ -17,7 +17,8 @@ A simple web app that helps road-trippers pack without forgetting anything: pick
 4. Reminder: 30 min before departure time, a popup lists all still-unchecked items with three actions per item: **"Packed it"** (checks it off), **"Not bringing it"** (removes from list), or **"Remind me again in 10 min"** (snoozes that item — popup reappears for it after 10 minutes).
 5. **Calendar handoff:** one-tap "Save to calendar" downloads a calendar event (.ics) for the departure time with an alert 30 min before — the phone's own OS delivers the reminder even when the app/tab is closed.
 6. Progress is saved automatically (device storage) — closing and reopening the app keeps everything.
-7. "Start new trip" resets the checklist for the next journey.
+7. Each trip stores its own checklist progress and removed items; user-added items remain shared by checklist.
+8. "My trips" lists, resumes, and deletes active trips; "Start new trip" returns to selection without resetting the current trip.
 
 **Out of scope for v0 (explicitly — keeps Copilot honest):**
 - User accounts / login
@@ -39,9 +40,10 @@ A simple web app that helps road-trippers pack without forgetting anything: pick
 | F8 | At (departure − 30 min), while the app tab is open, a popup appears listing unchecked items. |
 | F9 | Popup offers "Packed it" / "Not bringing it" / "Remind me again in 10 min" per item; all three update the list immediately. Snoozed items drop out of the popup and re-trigger it for that item after 10 minutes. |
 | F10 | A countdown ("departing in 2d 4h" / "30 min!") is visible at the top once a trip is set. |
-| F11 | "Start new trip" clears checklist state and returns to trip selection. |
+| F11 | "Start new trip" leaves the current trip saved and returns to trip selection; selecting a checklist and departure creates a new trip. |
 | F12 | All state stored in browser localStorage; nothing leaves the device. |
 | F13 | "Save to calendar" button generates and downloads an .ics event (departure time, 30-min alert) that imports cleanly into Google/Apple Calendar. Trip title = checklist name. |
+| F14 | Trips are stored in localStorage under `packngo.trips`; each trip has its own checklist, departure, checked IDs, removed IDs, and active/done status. |
 
 ## 5. Non-functional requirements
 - **Mobile-first**: 90% of users will be on a phone in a driveway. Big tap targets, thumb-reachable buttons.
