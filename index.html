@@ -12,6 +12,7 @@
     <script src="checklists.js" defer></script>
     <script src="departure.js" defer></script>
     <script src="checklist-screen.js" defer></script>
+    <script src="reminder.js" defer></script>
   </head>
   <body>
     <main class="page">
@@ -117,7 +118,25 @@
         </div>
 
         <div class="checklist-categories" id="checklist-categories"></div>
+        <button class="start-new-trip-button" id="start-new-trip" type="button">Start new trip</button>
       </section>
     </main>
+
+    <div class="reminder-overlay" id="reminder-overlay" hidden>
+      <section
+        class="reminder-sheet"
+        id="reminder-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reminder-title"
+        aria-describedby="reminder-subtitle"
+        tabindex="-1"
+      >
+        <h2 class="reminder-title" id="reminder-title"></h2>
+        <p class="reminder-subtitle" id="reminder-subtitle">Still unchecked — did you grab these?</p>
+        <div class="reminder-items" id="reminder-items"></div>
+        <button class="reminder-ok-button" id="reminder-ok" type="button" hidden>OK</button>
+      </section>
+    </div>
   </body>
 </html>

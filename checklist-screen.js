@@ -11,13 +11,15 @@ const packedPercentage = document.querySelector("#packed-percentage");
 const checklistProgressbar = document.querySelector("#checklist-progressbar");
 const checklistProgressFill = document.querySelector("#checklist-progress-fill");
 const backToDepartureButton = document.querySelector("#back-to-departure");
+const startNewTripButton = document.querySelector("#start-new-trip");
 
 const checkedItemIdsByChecklist = loadCheckedItemIdsByChecklist();
 const userChecklistTemplates = loadUserChecklistTemplates();
 
 const checklistState = {
   tripId: null,
-  checkedItemIds: new Set()
+  checkedItemIds: new Set(),
+  hiddenItemIds: new Set()
 };
 
 function reportStorageError(operation, storageKey, error) {
@@ -123,7 +125,7 @@ function getChecklistItemId(checklistId, item, itemIndex) {
   return item.id || `${checklistId}-${item.categoryId}-${itemIndex}`;
 }
 
-function getChecklistItems(checklist) {
+function getChecklistTemplateItems(checklist) {
   const builtInItems = checklist.items.map((item, itemIndex) => ({
     item,
     itemId: getChecklistItemId(checklist.id, item, itemIndex),
@@ -138,12 +140,21 @@ function getChecklistItems(checklist) {
   return builtInItems.concat(userItems);
 }
 
+function getChecklistItems(checklist) {
+  const templateItems = getChecklistTemplateItems(checklist);
+  if (checklistState.tripId !== checklist.id) {
+    return templateItems;
+  }
+
+  return templateItems.filter(({ itemId }) => !checklistState.hiddenItemIds.has(itemId));
+}
+
 function updateTripCardItemCounts() {
   checklists.forEach((checklist) => {
     const title = document.getElementById(`${checklist.id}-title`);
     const subtitle = title.closest(".trip-card").querySelector(".trip-subtitle");
     const categoryCount = checklist.categories.length;
-    const itemCount = getChecklistItems(checklist).length;
+    const itemCount = getChecklistTemplateItems(checklist).length;
     const categoryLabel = categoryCount === 1 ? "category" : "categories";
     const itemLabel = itemCount === 1 ? "item" : "items";
 
@@ -290,19 +301,31 @@ function persistCheckedItems() {
   writeStoredObject(CHECKLIST_PROGRESS_STORAGE_KEY, checkedItemIdsByChecklist);
 }
 
+function initializeChecklistStateForTrip(tripId) {
+  const checklist = checklists.find((entry) => entry.id === tripId);
+  if (!checklist) {
+    console.error(`Could not initialize checklist state for trip ${tripId}.`);
+    return;
+  }
+
+  if (checklistState.tripId === checklist.id) {
+    return;
+  }
+
+  checklistState.tripId = checklist.id;
+  checklistState.checkedItemIds = new Set(checkedItemIdsByChecklist[checklist.id]);
+  checklistState.hiddenItemIds = new Set();
+  checklistTripName.textContent = checklist.name;
+  renderChecklistCategories(checklist);
+}
+
 function openChecklistScreen() {
   const checklist = checklists.find((entry) => entry.id === tripState.tripId);
   if (!checklist || !tripState.departureDateTime) {
     return;
   }
 
-  if (checklistState.tripId !== checklist.id) {
-    checklistState.tripId = checklist.id;
-    checklistState.checkedItemIds = new Set(checkedItemIdsByChecklist[checklist.id]);
-    checklistTripName.textContent = checklist.name;
-    renderChecklistCategories(checklist);
-  }
-
+  initializeChecklistStateForTrip(checklist.id);
   updateChecklistProgress(checklist);
   updateCountdown();
   checklistCountdownPill.hidden = false;
@@ -311,9 +334,12 @@ function openChecklistScreen() {
   backToDepartureButton.focus();
 }
 
-function toggleChecklistItem(itemRow) {
-  const itemId = itemRow.dataset.itemId;
-  const isChecked = !checklistState.checkedItemIds.has(itemId);
+function setChecklistItemChecked(itemId, isChecked) {
+  const checklist = checklists.find((entry) => entry.id === checklistState.tripId);
+  if (!checklist) {
+    console.error(`Could not update checklist item ${itemId} without an active checklist.`);
+    return;
+  }
 
   if (isChecked) {
     checklistState.checkedItemIds.add(itemId);
@@ -321,11 +347,34 @@ function toggleChecklistItem(itemRow) {
     checklistState.checkedItemIds.delete(itemId);
   }
 
-  itemRow.setAttribute("aria-checked", String(isChecked));
-  itemRow.querySelector(".item-checkbox").textContent = isChecked ? "✓" : "";
+  const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
+    .find((row) => row.dataset.itemId === itemId);
+  if (itemRow) {
+    itemRow.setAttribute("aria-checked", String(isChecked));
+    itemRow.querySelector(".item-checkbox").textContent = isChecked ? "✓" : "";
+  }
 
-  const checklist = checklists.find((entry) => entry.id === checklistState.tripId);
   persistCheckedItems();
+  updateChecklistProgress(checklist);
+}
+
+function toggleChecklistItem(itemRow) {
+  setChecklistItemChecked(itemRow.dataset.itemId, !checklistState.checkedItemIds.has(itemRow.dataset.itemId));
+}
+
+function hideChecklistItemForTrip(itemId) {
+  const checklist = checklists.find((entry) => entry.id === checklistState.tripId);
+  if (!checklist || !getChecklistItems(checklist).some((entry) => entry.itemId === itemId)) {
+    return;
+  }
+
+  checklistState.hiddenItemIds.add(itemId);
+  const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
+    .find((row) => row.dataset.itemId === itemId);
+  if (itemRow) {
+    itemRow.closest(".checklist-item-entry").remove();
+  }
+
   updateChecklistProgress(checklist);
 }
 
@@ -401,6 +450,40 @@ function deleteUserChecklistItem(deleteButton) {
   updateTripCardItemCounts();
 }
 
+function startNewTrip() {
+  const checklist = checklists.find((entry) => entry.id === tripState.tripId);
+  if (!checklist) {
+    console.error("Could not start a new trip without an active checklist.");
+    return;
+  }
+
+  if (!window.confirm("Start a new trip? Checked and removed items for this trip will be reset.")) {
+    return;
+  }
+
+  checkedItemIdsByChecklist[checklist.id] = [];
+  writeStoredObject(CHECKLIST_PROGRESS_STORAGE_KEY, checkedItemIdsByChecklist);
+  checklistState.checkedItemIds.clear();
+  checklistState.hiddenItemIds.clear();
+  checklistState.tripId = null;
+  tripState.tripId = null;
+  tripState.departureDateTime = null;
+  dateInput.value = "";
+  timeInput.value = "";
+  startPackingButton.disabled = true;
+  countdownPill.hidden = true;
+  checklistCountdownPill.hidden = true;
+  countdownText.textContent = "";
+  checklistCountdownText.textContent = "";
+  departureForm.hidden = false;
+  window.dispatchEvent(new Event("packngo:new-trip"));
+  checklistView.hidden = true;
+  departureScreen.hidden = true;
+  selectScreen.hidden = false;
+
+  document.getElementById(`${checklist.id}-title`).closest(".trip-card").focus();
+}
+
 checklistCategoryList.addEventListener("click", (event) => {
   const deleteButton = event.target.closest(".delete-user-item");
   if (deleteButton) {
@@ -451,4 +534,5 @@ backToDepartureButton.addEventListener("click", () => {
 });
 
 startPackingButton.addEventListener("click", openChecklistScreen);
+startNewTripButton.addEventListener("click", startNewTrip);
 updateTripCardItemCounts();

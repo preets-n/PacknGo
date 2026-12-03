@@ -31,6 +31,7 @@ function openDepartureScreen(tripId) {
     timeInput.value = "";
   }
 
+  initializeChecklistStateForTrip(selectedTrip.id);
   selectedTripName.textContent = selectedTrip.name;
   const today = new Date();
   dateInput.min = [

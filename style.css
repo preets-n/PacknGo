@@ -11,6 +11,8 @@
   --blueberry: #4E79C7;
   --plum: #8D5B9E;
   --checkbox-border: #CFC9BA;
+  --overlay: rgba(28, 24, 18, 0.5);
+  --honey-ink: #9A6A00;
 }
 
 * {
@@ -542,6 +544,130 @@ input:focus-visible {
 .checklist-item[aria-checked="true"] .item-label {
   color: var(--faint);
   text-decoration: line-through;
+}
+
+.start-new-trip-button {
+  justify-self: center;
+  margin: 24px 0 12px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.reminder-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--overlay);
+}
+
+.reminder-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85svh;
+  overflow-y: auto;
+  padding: 24px 20px;
+  border-radius: 24px 24px 0 0;
+  background: var(--linen);
+  animation: reminder-sheet-rise 220ms ease-out;
+}
+
+.reminder-title {
+  margin: 0;
+  font-family: "Jost", sans-serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.reminder-subtitle {
+  margin: 8px 0 18px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.reminder-item-card {
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.reminder-item-name {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.reminder-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reminder-action {
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  font-family: "Figtree", sans-serif;
+  font-size: 13px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.reminder-action-packed {
+  border: 1px solid var(--euc);
+  background: var(--euc);
+  color: var(--surface);
+}
+
+.reminder-action-not-bringing {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.reminder-action-snooze {
+  border: 1px solid var(--honey);
+  background: var(--surface);
+  color: var(--honey-ink);
+}
+
+.reminder-ok-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--euc);
+  color: var(--surface);
+  font-family: "Jost", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes reminder-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-sheet {
+    animation: none;
+  }
 }
 
 [hidden] {
