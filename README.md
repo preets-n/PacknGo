@@ -4,7 +4,10 @@ Pack without forgetting. A packing checklist + 30-minute departure reminder for
 road trippers and car campers. Pick a trip type, set when you're leaving, check
 items off as you pack — and half an hour before departure, PacknGo nags you
 about everything still unchecked. One tap adds a 30-min alert to your phone
-calendar, so the reminder works even with the app closed.
+calendar, so the reminder works even with the app closed. 
+Multiple trips can be packed in parallel and resumed anytime — everything is
+saved on your device. PacknGo is a PWA: install it from your browser
+(Add to Home Screen), and it works fully offline.
 
 **Live demo:** <https://preets-n.github.io/PacknGo/>
 
@@ -27,5 +30,5 @@ no frameworks, no backend, works offline from local storage.
 - `design/mockups-optionD.html` — the visual target, in HTML
 
 ## Roadmap
-Trip history & multiple trips · more checklist types · installable PWA with
-push notifications · user-selectable themes.
+More checklist types (work, international, winter) · "pack like last trip"
+duplication · push notifications · dark mode & themes.
