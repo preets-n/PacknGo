@@ -1,5 +1,6 @@
 const USER_CHECKLIST_TEMPLATES_STORAGE_KEY = "packngoUserChecklistTemplates";
 const MAX_ACTIVE_TRIPS = 5;
+const APP_HISTORY_STATE_KEY = "packngoNavigation";
 
 const checklistView = document.querySelector("#screen-checklist");
 const checklistCategoryList = document.querySelector("#checklist-categories");
@@ -31,6 +32,134 @@ const checklistState = {
 };
 
 let savedStatusTimeout = null;
+
+function getAppHistoryRoute(state = window.history.state) {
+  return state && state[APP_HISTORY_STATE_KEY] ? state[APP_HISTORY_STATE_KEY] : null;
+}
+
+function replaceAppHistoryRoute(route) {
+  const state = Object.assign({}, window.history.state || {});
+  state[APP_HISTORY_STATE_KEY] = route;
+  window.history.replaceState(state, "", window.location.href);
+}
+
+function pushAppHistoryRoute(route) {
+  const state = Object.assign({}, window.history.state || {});
+  state[APP_HISTORY_STATE_KEY] = route;
+  window.history.pushState(state, "", window.location.href);
+}
+
+function navigateBackInApp() {
+  const route = getAppHistoryRoute();
+  if (!route || (route.screen === "select" && !route.sheet)) {
+    return false;
+  }
+
+  window.history.back();
+  return true;
+}
+
+function restoreAppHistoryRoute(route) {
+  if (!route || route.screen === "select") {
+    const returningFromTripsSheet = !tripsOverlay.hidden;
+    currentTrip = null;
+    checklistState.tripId = null;
+    departureDraft.checklistId = null;
+    departureDraft.departureISO = null;
+    dateInput.value = "";
+    timeInput.value = "";
+    updateDeparture();
+    checklistCountdownPill.hidden = true;
+    checklistCountdownText.textContent = "";
+    departureForm.hidden = false;
+    checklistView.hidden = true;
+    departureScreen.hidden = true;
+    selectScreen.hidden = false;
+    tripCapOverlay.hidden = true;
+    closeTripsSheet(false, true);
+    window.dispatchEvent(new Event("packngo:leave-trip"));
+    updateMyTripsButton();
+
+    if (route && route.sheet === "trips") {
+      showTripsSheet();
+    } else if (returningFromTripsSheet) {
+      myTripsButton.focus();
+    } else {
+      const selectedTitle = route && route.checklistId
+        ? document.querySelector(`#${route.checklistId}-title`)
+        : null;
+      const selectedCard = selectedTitle
+        ? selectedTitle.closest(".trip-card")
+        : document.querySelector(".trip-card");
+      if (selectedCard) {
+        selectedCard.focus();
+      }
+    }
+    return;
+  }
+
+  const checklist = checklists.find((entry) => entry.id === route.checklistId);
+  if (route.screen === "departure" && checklist) {
+    const trip = route.tripId ? trips.find((entry) => entry.id === route.tripId) : null;
+    if (checklistState.tripId !== (trip ? trip.id : null)) {
+      checklistState.tripId = null;
+    }
+    currentTrip = trip || null;
+    selectedTrip = checklist;
+    selectedTripName.textContent = checklist.name;
+    departureDraft.checklistId = checklist.id;
+    departureDraft.departureISO = route.departureISO || (trip ? trip.departureISO : null);
+    const today = new Date();
+    dateInput.min = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, "0"),
+      String(today.getDate()).padStart(2, "0")
+    ].join("-");
+    if (departureDraft.departureISO) {
+      setDepartureInputsFromISO(departureDraft.departureISO);
+    } else {
+      dateInput.value = "";
+      timeInput.value = "";
+      updateDeparture();
+    }
+    departureForm.hidden = false;
+    checklistView.hidden = true;
+    selectScreen.hidden = true;
+    departureScreen.hidden = false;
+    tripCapOverlay.hidden = true;
+    closeTripsSheet(false, true);
+    startPackingButton.focus();
+    return;
+  }
+
+  if (route.screen === "checklist") {
+    const trip = trips.find((entry) => entry.id === route.tripId);
+    if (trip) {
+      currentTrip = trip;
+      checklistState.tripId = checklistState.tripId === trip.id ? trip.id : null;
+      departureDraft.checklistId = trip.checklistId;
+      departureDraft.departureISO = trip.departureISO;
+      selectedTrip = checklists.find((entry) => entry.id === trip.checklistId);
+      selectedTripName.textContent = selectedTrip.name;
+      setDepartureInputsFromISO(trip.departureISO);
+      tripCapOverlay.hidden = true;
+      closeTripsSheet(false, true);
+      displayChecklistScreen();
+      return;
+    }
+  }
+
+  const landingRoute = { screen: "select" };
+  replaceAppHistoryRoute(landingRoute);
+  restoreAppHistoryRoute(landingRoute);
+}
+
+function initializeAppHistory() {
+  replaceAppHistoryRoute({ screen: "select" });
+  window.addEventListener("popstate", (event) => {
+    restoreAppHistoryRoute(getAppHistoryRoute(event.state));
+  });
+}
 
 function loadUserChecklistTemplates() {
   const storedTemplates = readStoredObject(USER_CHECKLIST_TEMPLATES_STORAGE_KEY);
@@ -429,6 +558,7 @@ function displayChecklistScreen() {
   selectScreen.hidden = true;
   departureScreen.hidden = true;
   checklistView.hidden = false;
+  closeTripsSheet(false, true);
   backToDepartureButton.focus();
 }
 
@@ -454,6 +584,16 @@ function openChecklistScreen() {
     }
   }
 
+  replaceAppHistoryRoute({
+    screen: "departure",
+    checklistId: currentTrip.checklistId,
+    tripId: currentTrip.id,
+    departureISO: currentTrip.departureISO
+  });
+  pushAppHistoryRoute({
+    screen: "checklist",
+    tripId: currentTrip.id
+  });
   displayChecklistScreen();
   updateMyTripsButton();
   showSavedStatus();
@@ -472,7 +612,17 @@ function resumeTrip(tripId) {
   selectedTrip = checklists.find((entry) => entry.id === trip.checklistId);
   selectedTripName.textContent = selectedTrip.name;
   setDepartureInputsFromISO(trip.departureISO);
-  closeTripsSheet(false);
+  closeTripsSheet(false, true);
+  replaceAppHistoryRoute({
+    screen: "departure",
+    checklistId: trip.checklistId,
+    tripId: trip.id,
+    departureISO: trip.departureISO
+  });
+  pushAppHistoryRoute({
+    screen: "checklist",
+    tripId: trip.id
+  });
   displayChecklistScreen();
 }
 
@@ -628,22 +778,9 @@ function startNewTrip() {
     return;
   }
 
-  currentTrip = null;
-  checklistState.tripId = null;
-  departureDraft.checklistId = null;
-  departureDraft.departureISO = null;
-  dateInput.value = "";
-  timeInput.value = "";
-  updateDeparture();
-  checklistCountdownPill.hidden = true;
-  checklistCountdownText.textContent = "";
-  departureForm.hidden = false;
-  window.dispatchEvent(new Event("packngo:leave-trip"));
-  checklistView.hidden = true;
-  departureScreen.hidden = true;
-  selectScreen.hidden = false;
-  updateMyTripsButton();
-  document.querySelector(".trip-card").focus();
+  const landingRoute = { screen: "select" };
+  pushAppHistoryRoute(landingRoute);
+  restoreAppHistoryRoute(landingRoute);
 }
 
 function completeCurrentTrip() {
@@ -664,29 +801,29 @@ function completeCurrentTrip() {
     return;
   }
 
-  currentTrip = null;
-  checklistState.tripId = null;
-  departureDraft.checklistId = null;
-  departureDraft.departureISO = null;
-  dateInput.value = "";
-  timeInput.value = "";
-  updateDeparture();
-  checklistCountdownPill.hidden = true;
-  checklistCountdownText.textContent = "";
-  checklistView.hidden = true;
-  selectScreen.hidden = false;
-  window.dispatchEvent(new Event("packngo:leave-trip"));
-  updateMyTripsButton();
-  document.querySelector(".trip-card").focus();
+  const landingRoute = { screen: "select" };
+  pushAppHistoryRoute(landingRoute);
+  restoreAppHistoryRoute(landingRoute);
 }
 
-function openTripsSheet() {
+function showTripsSheet() {
   renderMyTrips();
   tripsOverlay.hidden = false;
   tripsSheet.focus();
 }
 
-function closeTripsSheet(restoreFocus = true) {
+function openTripsSheet() {
+  pushAppHistoryRoute({ screen: "select", sheet: "trips" });
+  showTripsSheet();
+}
+
+function closeTripsSheet(restoreFocus = true, skipHistory = false) {
+  const route = getAppHistoryRoute();
+  if (!skipHistory && route && route.screen === "select" && route.sheet === "trips") {
+    window.history.back();
+    return;
+  }
+
   tripsOverlay.hidden = true;
   if (restoreFocus) {
     myTripsButton.focus();
@@ -809,20 +946,14 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-backToDepartureButton.addEventListener("click", () => {
-  checklistView.hidden = true;
-  departureScreen.hidden = false;
-  if (currentTrip) {
-    setDepartureInputsFromISO(currentTrip.departureISO);
-  }
-  startPackingButton.focus();
-});
+backToDepartureButton.addEventListener("click", navigateBackInApp);
 
 startPackingButton.addEventListener("click", openChecklistScreen);
 donePackingButton.addEventListener("click", completeCurrentTrip);
 startNewTripButton.addEventListener("click", startNewTrip);
 updateTripCardItemCounts();
 updateMyTripsButton();
+initializeAppHistory();
 
 if (
   "serviceWorker" in navigator

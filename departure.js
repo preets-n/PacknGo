@@ -116,6 +116,16 @@ function openDepartureScreen(tripId) {
   selectScreen.hidden = true;
   departureScreen.hidden = false;
   updateDeparture();
+  replaceAppHistoryRoute({
+    screen: "select",
+    checklistId: selectedTrip.id
+  });
+  pushAppHistoryRoute({
+    screen: "departure",
+    checklistId: selectedTrip.id,
+    tripId: currentTrip ? currentTrip.id : null,
+    departureISO: departureDraft.departureISO
+  });
   dateInput.focus();
 }
 
@@ -143,6 +153,16 @@ function updateDeparture() {
 
   if (departureDraft.departureISO) {
     updateCountdown();
+  }
+
+  const route = getAppHistoryRoute();
+  if (route && route.screen === "departure" && route.checklistId === departureDraft.checklistId) {
+    replaceAppHistoryRoute({
+      screen: "departure",
+      checklistId: route.checklistId,
+      tripId: route.tripId,
+      departureISO: departureDraft.departureISO
+    });
   }
 }
 
@@ -209,18 +229,7 @@ checklistList.addEventListener("keydown", (event) => {
 });
 
 document.querySelector("#back-to-select").addEventListener("click", () => {
-  currentTrip = null;
-  checklistState.tripId = null;
-  departureDraft.checklistId = null;
-  departureDraft.departureISO = null;
-  dateInput.value = "";
-  timeInput.value = "";
-  updateDeparture();
-  window.dispatchEvent(new Event("packngo:leave-trip"));
-  departureScreen.hidden = true;
-  selectScreen.hidden = false;
-  const selectedCard = document.querySelector(`#${selectedTrip.id}-title`).closest(".trip-card");
-  selectedCard.focus();
+  navigateBackInApp();
 });
 
 dateInput.addEventListener("input", updateDeparture);
