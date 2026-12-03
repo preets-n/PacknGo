@@ -597,7 +597,7 @@ input:focus-visible {
 
 .start-new-trip-button {
   justify-self: center;
-  margin: 24px 0 12px;
+  margin: 4px 0 12px;
   padding: 8px 12px;
   border: 0;
   background: transparent;
@@ -605,6 +605,38 @@ input:focus-visible {
   font: inherit;
   font-size: 14px;
   cursor: pointer;
+}
+
+.done-packing-button {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--euc);
+  color: var(--surface);
+  font-family: "Jost", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trips-section-title {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.trips-section-title--past {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .reminder-overlay {
@@ -683,6 +715,39 @@ input:focus-visible {
 
 .trip-history-stripe {
   background: var(--trip-color);
+}
+
+.trip-history-row--past .trip-history-stripe {
+  opacity: 0.4;
+}
+
+.trip-history-row--past .trip-history-name,
+.trip-history-row--past .trip-history-date,
+.trip-history-row--past .trip-history-progress,
+.trip-history-row--past .trip-history-delete {
+  color: var(--muted);
+}
+
+.trip-cap-sheet {
+  padding-bottom: 28px;
+}
+
+.trip-cap-sheet .reminder-title {
+  font-size: 19px;
+}
+
+.trip-cap-manage-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 20px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .trip-history-copy {

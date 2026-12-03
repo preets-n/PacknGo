@@ -9,31 +9,35 @@ const reminderItems = document.querySelector("#reminder-items");
 const reminderOkButton = document.querySelector("#reminder-ok");
 
 const reminderState = {
-  scheduleKey: null,
-  hasFired: false,
-  snoozedItemIds: new Map(),
-  snoozeTimerId: null,
-  activeItemIds: [],
-  deferredItemIds: [],
-  mode: null
+  tripSchedules: new Map(),
+  queue: [],
+  current: null,
+  snoozeTimerId: null
 };
 
 let reminderReturnFocus = null;
 
-function getActiveReminderScheduleKey() {
-  if (!currentTrip) {
-    return null;
-  }
+function getReminderScheduleKey(trip) {
+  return `${trip.id}|${trip.departureISO}`;
+}
 
-  return `${currentTrip.id}|${currentTrip.departureISO}`;
+function getReminderTrip(tripId, scheduleKey) {
+  return trips.find((trip) => (
+    trip.id === tripId
+    && trip.status === "active"
+    && getReminderScheduleKey(trip) === scheduleKey
+  ));
+}
+
+function getReminderTripTitle(trip) {
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  return trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
 }
 
 function closeReminderSheet() {
   reminderOverlay.hidden = true;
   reminderItems.replaceChildren();
-  reminderState.activeItemIds = [];
-  reminderState.deferredItemIds = [];
-  reminderState.mode = null;
+  reminderState.current = null;
 
   if (reminderReturnFocus && reminderReturnFocus.isConnected && !reminderReturnFocus.closest("[hidden]")) {
     reminderReturnFocus.focus();
@@ -41,37 +45,15 @@ function closeReminderSheet() {
   reminderReturnFocus = null;
 }
 
-function resetReminderSchedule(scheduleKey) {
-  if (reminderState.snoozeTimerId !== null) {
-    window.clearTimeout(reminderState.snoozeTimerId);
-  }
-
-  reminderState.scheduleKey = scheduleKey;
-  reminderState.hasFired = false;
-  reminderState.snoozedItemIds.clear();
-  reminderState.snoozeTimerId = null;
-  reminderState.activeItemIds = [];
-  reminderState.deferredItemIds = [];
-  reminderState.mode = null;
-  closeReminderSheet();
-}
-
-function syncReminderSchedule() {
-  const scheduleKey = getActiveReminderScheduleKey();
-  if (scheduleKey !== reminderState.scheduleKey) {
-    resetReminderSchedule(scheduleKey);
-  }
-  return scheduleKey;
-}
-
-function getUncheckedReminderItems(itemIds) {
-  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
-  if (!currentTrip || !checklist) {
+function getUncheckedReminderItems(trip, itemIds) {
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  if (!checklist) {
     return [];
   }
 
-  const availableItems = getChecklistItems(checklist)
-    .filter(({ itemId }) => !checklistState.checkedItemIds.has(itemId));
+  const checkedIds = new Set(trip.checkedIds);
+  const availableItems = getChecklistItemsForTrip(checklist, trip)
+    .filter(({ itemId }) => !checkedIds.has(itemId));
   if (!itemIds) {
     return availableItems;
   }
@@ -90,19 +72,17 @@ function createReminderAction(action, label, className, itemId) {
   return button;
 }
 
-function showReminderItems(itemIds, mode) {
-  const uncheckedItems = getUncheckedReminderItems(itemIds);
-  if (uncheckedItems.length === 0) {
-    closeReminderSheet();
-    return;
-  }
-
+function showReminderItems(request, uncheckedItems) {
   if (reminderOverlay.hidden) {
     reminderReturnFocus = document.activeElement;
   }
 
-  reminderState.mode = mode;
-  reminderState.activeItemIds = uncheckedItems.map(({ itemId }) => itemId);
+  reminderState.current = {
+    tripId: request.tripId,
+    scheduleKey: request.scheduleKey,
+    mode: request.mode,
+    activeItemIds: uncheckedItems.map(({ itemId }) => itemId)
+  };
   reminderItems.replaceChildren();
 
   uncheckedItems.forEach(({ item, itemId }) => {
@@ -126,7 +106,8 @@ function showReminderItems(itemIds, mode) {
     reminderItems.append(card);
   });
 
-  reminderTitle.textContent = "⛰️ 30 minutes to go!";
+  const trip = getReminderTrip(request.tripId, request.scheduleKey);
+  reminderTitle.textContent = `${getReminderTripTitle(trip)} — 30 minutes to go!`;
   reminderSubtitle.textContent = "Still unchecked — did you grab these?";
   reminderSubtitle.hidden = false;
   reminderOkButton.hidden = true;
@@ -134,152 +115,229 @@ function showReminderItems(itemIds, mode) {
   reminderSheet.focus();
 }
 
-function showPackedCelebration() {
+function showPackedCelebration(request, trip) {
   if (reminderOverlay.hidden) {
     reminderReturnFocus = document.activeElement;
   }
 
-  reminderState.mode = "celebration";
-  reminderState.activeItemIds = [];
+  reminderState.current = {
+    tripId: request.tripId,
+    scheduleKey: request.scheduleKey,
+    mode: "celebration",
+    activeItemIds: []
+  };
   reminderItems.replaceChildren();
-  reminderTitle.textContent = "Everything's packed. Safe travels! 🎒";
+  reminderTitle.textContent = `${getReminderTripTitle(trip)} — Everything's packed. Safe travels! 🎒`;
   reminderSubtitle.hidden = true;
   reminderOkButton.hidden = false;
   reminderOverlay.hidden = false;
   reminderOkButton.focus();
 }
 
-function closeOrContinueReminder() {
-  if (reminderState.activeItemIds.length > 0) {
-    return;
-  }
-
-  if (reminderState.mode === "snoozed" && reminderState.deferredItemIds.length > 0) {
-    const deferredItemIds = reminderState.deferredItemIds;
-    reminderState.deferredItemIds = [];
-    showReminderItems(deferredItemIds, "initial");
-    return;
-  }
-
+function finishCurrentReminder() {
   closeReminderSheet();
+  drainReminderQueue();
 }
 
 function removeReminderItem(itemId, card) {
-  reminderState.activeItemIds = reminderState.activeItemIds.filter((activeId) => activeId !== itemId);
-  reminderState.deferredItemIds = reminderState.deferredItemIds.filter((deferredId) => deferredId !== itemId);
+  reminderState.current.activeItemIds = reminderState.current.activeItemIds.filter((activeId) => activeId !== itemId);
   card.remove();
-  closeOrContinueReminder();
+  if (reminderState.current.activeItemIds.length === 0) {
+    finishCurrentReminder();
+  }
 }
 
-function scheduleNextSnoozedReminder(scheduleKey) {
+function enqueueReminder(request) {
+  const existing = reminderState.queue.find((queued) => (
+    queued.tripId === request.tripId
+    && queued.scheduleKey === request.scheduleKey
+    && queued.mode === request.mode
+  ));
+  if (existing) {
+    existing.itemIds = Array.from(new Set(existing.itemIds.concat(request.itemIds)));
+  } else {
+    reminderState.queue.push(request);
+  }
+  drainReminderQueue();
+}
+
+function drainReminderQueue() {
+  if (!reminderOverlay.hidden) {
+    return;
+  }
+
+  while (reminderState.queue.length > 0) {
+    const request = reminderState.queue.shift();
+    const trip = getReminderTrip(request.tripId, request.scheduleKey);
+    if (!trip) {
+      continue;
+    }
+
+    const uncheckedItems = getUncheckedReminderItems(
+      trip,
+      request.mode === "snoozed" ? request.itemIds : undefined
+    );
+    if (uncheckedItems.length === 0) {
+      if (request.mode === "initial") {
+        showPackedCelebration(request, trip);
+        return;
+      }
+      continue;
+    }
+
+    showReminderItems(request, uncheckedItems);
+    return;
+  }
+}
+
+function processDueSnoozedItems() {
+  const now = Date.now();
+  reminderState.tripSchedules.forEach((schedule, tripId) => {
+    const trip = getReminderTrip(tripId, schedule.scheduleKey);
+    if (!trip) {
+      return;
+    }
+
+    const dueItemIds = [];
+    schedule.snoozedItemIds.forEach((dueTime, itemId) => {
+      if (dueTime <= now) {
+        schedule.snoozedItemIds.delete(itemId);
+        dueItemIds.push(itemId);
+      }
+    });
+
+    const uncheckedItems = getUncheckedReminderItems(trip, dueItemIds);
+    if (uncheckedItems.length > 0) {
+      enqueueReminder({
+        tripId,
+        scheduleKey: schedule.scheduleKey,
+        mode: "snoozed",
+        itemIds: uncheckedItems.map(({ itemId }) => itemId)
+      });
+    }
+  });
+}
+
+function scheduleNextSnoozedReminder() {
   if (reminderState.snoozeTimerId !== null) {
     window.clearTimeout(reminderState.snoozeTimerId);
     reminderState.snoozeTimerId = null;
   }
 
-  if (reminderState.snoozedItemIds.size === 0) {
+  const dueTimes = [];
+  reminderState.tripSchedules.forEach((schedule) => {
+    dueTimes.push(...schedule.snoozedItemIds.values());
+  });
+  if (dueTimes.length === 0) {
     return;
   }
 
-  const earliestDueTime = Math.min(...reminderState.snoozedItemIds.values());
+  const earliestDueTime = Math.min(...dueTimes);
   reminderState.snoozeTimerId = window.setTimeout(() => {
-    if (getActiveReminderScheduleKey() !== scheduleKey) {
-      checkReminderClock();
-      return;
-    }
-
     reminderState.snoozeTimerId = null;
-    processDueSnoozedItems(scheduleKey);
+    processDueSnoozedItems();
+    checkReminderClock();
   }, Math.max(0, earliestDueTime - Date.now()));
 }
 
-function processDueSnoozedItems(scheduleKey) {
-  const now = Date.now();
-  const dueItemIds = [];
+function syncReminderSchedules() {
+  const activeTrips = trips.filter((trip) => trip.status === "active");
+  const activeTripIds = new Set(activeTrips.map((trip) => trip.id));
 
-  reminderState.snoozedItemIds.forEach((dueTime, itemId) => {
-    if (dueTime > now) {
+  activeTrips.forEach((trip) => {
+    const scheduleKey = getReminderScheduleKey(trip);
+    const existing = reminderState.tripSchedules.get(trip.id);
+    if (existing && existing.scheduleKey === scheduleKey) {
       return;
     }
-    reminderState.snoozedItemIds.delete(itemId);
-    dueItemIds.push(itemId);
+
+    reminderState.tripSchedules.set(trip.id, {
+      scheduleKey,
+      hasFired: false,
+      snoozedItemIds: new Map()
+    });
+    reminderState.queue = reminderState.queue.filter((request) => request.tripId !== trip.id);
+    if (reminderState.current && reminderState.current.tripId === trip.id) {
+      closeReminderSheet();
+    }
   });
 
-  const validDueItemIds = getUncheckedReminderItems(dueItemIds).map(({ itemId }) => itemId);
-  if (validDueItemIds.length > 0) {
-    if (!reminderOverlay.hidden && reminderState.mode === "initial") {
-      reminderState.deferredItemIds = reminderState.activeItemIds.slice();
-    } else if (!reminderOverlay.hidden && reminderState.mode === "snoozed") {
-      validDueItemIds.unshift(...reminderState.activeItemIds);
+  Array.from(reminderState.tripSchedules.keys()).forEach((tripId) => {
+    if (activeTripIds.has(tripId)) {
+      return;
     }
-    showReminderItems(validDueItemIds, "snoozed");
-  }
-
-  scheduleNextSnoozedReminder(scheduleKey);
+    reminderState.tripSchedules.delete(tripId);
+    reminderState.queue = reminderState.queue.filter((request) => request.tripId !== tripId);
+    if (reminderState.current && reminderState.current.tripId === tripId) {
+      closeReminderSheet();
+    }
+  });
 }
 
 function checkReminderClock() {
-  const scheduleKey = syncReminderSchedule();
-  if (!scheduleKey) {
-    return;
-  }
+  syncReminderSchedules();
+  processDueSnoozedItems();
 
-  processDueSnoozedItems(scheduleKey);
-  if (reminderState.hasFired) {
-    return;
-  }
-
-  const checklist = checklists.find((entry) => entry.id === currentTrip.checklistId);
-  const departureTime = new Date(currentTrip.departureISO).getTime();
   const now = Date.now();
-  if (now < departureTime - REMINDER_LEAD_TIME_MS || now > departureTime) {
-    return;
-  }
+  trips.forEach((trip) => {
+    if (trip.status !== "active") {
+      return;
+    }
 
-  reminderState.hasFired = true;
-  const checklistItems = getChecklistItems(checklist);
-  if (checklistItems.length === 0) {
-    return;
-  }
+    const schedule = reminderState.tripSchedules.get(trip.id);
+    const departureTime = new Date(trip.departureISO).getTime();
+    if (
+      schedule.hasFired
+      || now < departureTime - REMINDER_LEAD_TIME_MS
+      || now > departureTime
+    ) {
+      return;
+    }
 
-  const uncheckedItems = getUncheckedReminderItems();
-  if (uncheckedItems.length === 0) {
-    showPackedCelebration();
-    return;
-  }
+    schedule.hasFired = true;
+    enqueueReminder({
+      tripId: trip.id,
+      scheduleKey: schedule.scheduleKey,
+      mode: "initial",
+      itemIds: []
+    });
+  });
 
-  showReminderItems(uncheckedItems.map(({ itemId }) => itemId), "initial");
+  scheduleNextSnoozedReminder();
+  drainReminderQueue();
 }
 
 reminderItems.addEventListener("click", (event) => {
   const actionButton = event.target.closest("[data-reminder-action]");
-  if (!actionButton) {
+  if (!actionButton || !reminderState.current) {
+    return;
+  }
+
+  const trip = getReminderTrip(reminderState.current.tripId, reminderState.current.scheduleKey);
+  if (!trip) {
+    finishCurrentReminder();
     return;
   }
 
   const itemId = actionButton.dataset.itemId;
   const action = actionButton.dataset.reminderAction;
   const itemCard = actionButton.closest(".reminder-item-card");
+  const schedule = reminderState.tripSchedules.get(trip.id);
 
   if (action === "packed") {
-    setChecklistItemChecked(itemId, true);
+    setChecklistItemChecked(itemId, true, trip);
   } else if (action === "not-bringing") {
-    hideChecklistItemForTrip(itemId);
-    reminderState.snoozedItemIds.delete(itemId);
-    scheduleNextSnoozedReminder(reminderState.scheduleKey);
+    hideChecklistItemForTrip(itemId, trip);
+    schedule.snoozedItemIds.delete(itemId);
+    scheduleNextSnoozedReminder();
   } else if (action === "snooze") {
-    reminderState.snoozedItemIds.set(itemId, Date.now() + REMINDER_SNOOZE_TIME_MS);
-    scheduleNextSnoozedReminder(reminderState.scheduleKey);
+    schedule.snoozedItemIds.set(itemId, Date.now() + REMINDER_SNOOZE_TIME_MS);
+    scheduleNextSnoozedReminder();
   }
 
   removeReminderItem(itemId, itemCard);
 });
 
-reminderOkButton.addEventListener("click", closeReminderSheet);
-
-window.addEventListener("packngo:leave-trip", () => {
-  resetReminderSchedule(null);
-});
-
+reminderOkButton.addEventListener("click", finishCurrentReminder);
 window.setInterval(checkReminderClock, 30000);
 checkReminderClock();

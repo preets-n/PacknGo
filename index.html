@@ -118,6 +118,7 @@
         </div>
 
         <div class="checklist-categories" id="checklist-categories"></div>
+        <button class="done-packing-button" id="done-packing" type="button">Done packing ✓</button>
         <button class="start-new-trip-button" id="start-new-trip" type="button">Start new trip</button>
       </section>
     </main>
@@ -154,6 +155,19 @@
         </div>
         <p class="trips-empty-state" id="trips-empty-state" hidden>No trips yet — pick one to begin.</p>
         <div class="trips-list" id="trips-list"></div>
+      </section>
+    </div>
+
+    <div class="reminder-overlay" id="trip-cap-overlay" hidden>
+      <section
+        class="reminder-sheet trip-cap-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="trip-cap-title"
+        tabindex="-1"
+      >
+        <h2 class="reminder-title" id="trip-cap-title">5 trips in progress — delete one to start a new trip</h2>
+        <button class="trip-cap-manage-button" id="manage-trips" type="button">Manage trips</button>
       </section>
     </div>
   </body>

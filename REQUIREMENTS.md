@@ -19,6 +19,7 @@ A simple web app that helps road-trippers pack without forgetting anything: pick
 6. Progress is saved automatically (device storage) — closing and reopening the app keeps everything.
 7. Each trip stores its own checklist progress and removed items; user-added items remain shared by checklist.
 8. "My trips" lists, resumes, and deletes active trips; "Start new trip" returns to selection without resetting the current trip.
+9. Trips can be marked done without losing their data. My trips separates active and past trips, limits active trips to five, and reminders run independently for every active trip.
 
 **Out of scope for v0 (explicitly — keeps Copilot honest):**
 - User accounts / login
@@ -44,6 +45,9 @@ A simple web app that helps road-trippers pack without forgetting anything: pick
 | F12 | All state stored in browser localStorage; nothing leaves the device. |
 | F13 | "Save to calendar" button generates and downloads an .ics event (departure time, 30-min alert) that imports cleanly into Google/Apple Calendar. Trip title = checklist name. |
 | F14 | Trips are stored in localStorage under `packngo.trips`; each trip has its own checklist, departure, checked IDs, removed IDs, and active/done status. |
+| F15 | "Done packing" confirms, marks the current trip done, preserves its data, and returns to trip selection. |
+| F16 | My trips lists active and past trips newest first; past includes done trips and trips with a passed departure. Both groups can be resumed or deleted. No more than five trips with active status may be created; reaching the cap prompts the user to manage trips without deleting any automatically. |
+| F17 | While the app is open, reminders are checked for every active trip with a departure. Each trip fires once per departure schedule, snoozes its own items for ten minutes, and reminder sheets queue when multiple trips are due. |
 
 ## 5. Non-functional requirements
 - **Mobile-first**: 90% of users will be on a phone in a driveway. Big tap targets, thumb-reachable buttons.

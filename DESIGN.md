@@ -49,6 +49,9 @@ Trip Needs → apricot · Personal Comfort Kit → honey · Safety Kit → blueb
 - Add-item field, end of each category: dashed 1.5px --line, radius 10px, ＋ in --apricot, placeholder *"Add anything else you think you'll need…"* in --faint (visible, not dominating). User items show small ✕ in --faint.
 - Reminder popup = bottom sheet (top radius 24px, linen bg, sheet title Jost): one white card per unchecked item; buttons — **"Packed it"** (--euc bg, white) · **"Not bringing it"** (white, --line border, muted) · **"Remind in 10 min"** (white, --honey border, text #9A6A00).
 - Primary button: full-width, bottom (thumb zone), --apricot bg, white Jost 16px/600 ls-1px, radius 14px, padding 16px. ONE per screen.
+- Checklist completion: full-width --euc button "Done packing ✓" above a quiet muted "Start new trip" text button.
+- My trips sheet: "Active" and "Past" sections separated by a --line divider; past rows use --muted text and a trip-color stripe at 40% opacity. The five-active-trip limit notice uses the same linen bottom-sheet surface and a "Manage trips" button.
+- Reminder title identifies the trip by nickname, or by checklist name when no nickname exists.
 
 ## Accessibility
 Contrast AA everywhere; `role="checkbox"` + `aria-checked`; taps ≥44px; native date/time pickers. Category dots are decoration — category names carry meaning in text too.

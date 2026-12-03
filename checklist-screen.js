@@ -1,4 +1,5 @@
 const USER_CHECKLIST_TEMPLATES_STORAGE_KEY = "packngoUserChecklistTemplates";
+const MAX_ACTIVE_TRIPS = 5;
 
 const checklistView = document.querySelector("#screen-checklist");
 const checklistCategoryList = document.querySelector("#checklist-categories");
@@ -9,6 +10,7 @@ const packedPercentage = document.querySelector("#packed-percentage");
 const checklistProgressbar = document.querySelector("#checklist-progressbar");
 const checklistProgressFill = document.querySelector("#checklist-progress-fill");
 const backToDepartureButton = document.querySelector("#back-to-departure");
+const donePackingButton = document.querySelector("#done-packing");
 const startNewTripButton = document.querySelector("#start-new-trip");
 const savedStatus = document.querySelector("#saved-status");
 const myTripsButton = document.querySelector("#my-trips-button");
@@ -18,6 +20,8 @@ const tripsSheet = document.querySelector("#trips-sheet");
 const tripsList = document.querySelector("#trips-list");
 const tripsEmptyState = document.querySelector("#trips-empty-state");
 const closeTripsButton = document.querySelector("#close-trips");
+const tripCapOverlay = document.querySelector("#trip-cap-overlay");
+const manageTripsButton = document.querySelector("#manage-trips");
 
 const userChecklistTemplates = loadUserChecklistTemplates();
 
@@ -85,12 +89,16 @@ function getChecklistTemplateItems(checklist) {
 }
 
 function getChecklistItems(checklist) {
+  return getChecklistItemsForTrip(checklist, currentTrip);
+}
+
+function getChecklistItemsForTrip(checklist, trip) {
   const templateItems = getChecklistTemplateItems(checklist);
-  if (!currentTrip || currentTrip.checklistId !== checklist.id) {
+  if (!trip || trip.checklistId !== checklist.id) {
     return templateItems;
   }
 
-  const removedIds = new Set(currentTrip.removedIds);
+  const removedIds = new Set(trip.removedIds);
   return templateItems.filter(({ itemId }) => !removedIds.has(itemId));
 }
 
@@ -139,65 +147,92 @@ function formatTripDeparture(departureISO) {
   return `${part("weekday")} ${part("month")} ${part("day")}, ${part("hour")}:${part("minute")} ${part("dayPeriod")}`;
 }
 
+function isPastTrip(trip) {
+  return trip.status === "done" || new Date(trip.departureISO).getTime() <= Date.now();
+}
+
+function getActiveTrips() {
+  return trips.filter((trip) => trip.status === "active" && !isPastTrip(trip));
+}
+
+function getActiveTripCount() {
+  return trips.filter((trip) => trip.status === "active").length;
+}
+
+function getTripTitle(trip) {
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  return trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
+}
+
 function updateMyTripsButton() {
-  myTripsCount.textContent = String(trips.filter((trip) => trip.status === "active").length);
+  myTripsCount.textContent = String(getActiveTripCount());
+}
+
+function createTripHistoryRow(trip, past) {
+  const checklist = checklists.find((entry) => entry.id === trip.checklistId);
+  const title = getTripTitle(trip);
+  const progress = getTripProgress(trip);
+  const row = document.createElement("article");
+  row.className = past ? "trip-history-row trip-history-row--past" : "trip-history-row";
+  row.style.setProperty("--trip-color", checklist.color);
+
+  const resumeButton = document.createElement("button");
+  resumeButton.className = "trip-history-resume";
+  resumeButton.type = "button";
+  resumeButton.dataset.tripId = trip.id;
+  resumeButton.setAttribute("aria-label", `Resume ${title}, departing ${formatTripDeparture(trip.departureISO)}`);
+
+  const stripe = document.createElement("span");
+  stripe.className = "trip-history-stripe";
+  stripe.setAttribute("aria-hidden", "true");
+
+  const copy = document.createElement("span");
+  copy.className = "trip-history-copy";
+
+  const name = document.createElement("span");
+  name.className = "trip-history-name";
+  name.textContent = title;
+
+  const date = document.createElement("span");
+  date.className = "trip-history-date";
+  date.textContent = formatTripDeparture(trip.departureISO);
+
+  const progressText = document.createElement("span");
+  progressText.className = "trip-history-progress";
+  progressText.textContent = `${progress.packed} of ${progress.total} · ${progress.percentage}%`;
+
+  copy.append(name, date, progressText);
+  resumeButton.append(stripe, copy);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.className = "trip-history-delete";
+  deleteButton.type = "button";
+  deleteButton.dataset.deleteTripId = trip.id;
+  deleteButton.setAttribute("aria-label", `Delete ${title}`);
+  deleteButton.textContent = "✕";
+
+  row.append(resumeButton, deleteButton);
+  return row;
 }
 
 function renderMyTrips() {
-  const activeTrips = trips.filter((trip) => trip.status === "active").slice().reverse();
+  const activeTrips = getActiveTrips().slice().reverse();
+  const pastTrips = trips.filter((trip) => isPastTrip(trip)).slice().reverse();
   tripsList.replaceChildren();
-  tripsEmptyState.hidden = activeTrips.length > 0;
+  tripsEmptyState.hidden = trips.length > 0;
+  tripsList.hidden = trips.length === 0;
 
-  activeTrips.forEach((trip) => {
-    const checklist = checklists.find((entry) => entry.id === trip.checklistId);
-    if (!checklist) {
-      return;
-    }
+  const activeTitle = document.createElement("h3");
+  activeTitle.className = "trips-section-title";
+  activeTitle.textContent = "Active";
+  tripsList.append(activeTitle);
+  activeTrips.forEach((trip) => tripsList.append(createTripHistoryRow(trip, false)));
 
-    const title = trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
-    const progress = getTripProgress(trip);
-    const row = document.createElement("article");
-    row.className = "trip-history-row";
-    row.style.setProperty("--trip-color", checklist.color);
-
-    const resumeButton = document.createElement("button");
-    resumeButton.className = "trip-history-resume";
-    resumeButton.type = "button";
-    resumeButton.dataset.tripId = trip.id;
-    resumeButton.setAttribute("aria-label", `Resume ${title}, departing ${formatTripDeparture(trip.departureISO)}`);
-
-    const stripe = document.createElement("span");
-    stripe.className = "trip-history-stripe";
-    stripe.setAttribute("aria-hidden", "true");
-
-    const copy = document.createElement("span");
-    copy.className = "trip-history-copy";
-
-    const name = document.createElement("span");
-    name.className = "trip-history-name";
-    name.textContent = title;
-
-    const date = document.createElement("span");
-    date.className = "trip-history-date";
-    date.textContent = formatTripDeparture(trip.departureISO);
-
-    const progressText = document.createElement("span");
-    progressText.className = "trip-history-progress";
-    progressText.textContent = `${progress.packed} of ${progress.total} · ${progress.percentage}%`;
-
-    copy.append(name, date, progressText);
-    resumeButton.append(stripe, copy);
-
-    const deleteButton = document.createElement("button");
-    deleteButton.className = "trip-history-delete";
-    deleteButton.type = "button";
-    deleteButton.dataset.deleteTripId = trip.id;
-    deleteButton.setAttribute("aria-label", `Delete ${title}`);
-    deleteButton.textContent = "✕";
-
-    row.append(resumeButton, deleteButton);
-    tripsList.append(row);
-  });
+  const pastTitle = document.createElement("h3");
+  pastTitle.className = "trips-section-title trips-section-title--past";
+  pastTitle.textContent = "Past";
+  tripsList.append(pastTitle);
+  pastTrips.forEach((trip) => tripsList.append(createTripHistoryRow(trip, true)));
 }
 
 function showSavedStatus() {
@@ -408,6 +443,11 @@ function openChecklistScreen() {
       return;
     }
   } else {
+    if (getActiveTripCount() >= MAX_ACTIVE_TRIPS) {
+      tripCapOverlay.hidden = false;
+      manageTripsButton.focus();
+      return;
+    }
     currentTrip = createTrip(checklist.id, departureDraft.departureISO);
     if (!currentTrip) {
       return;
@@ -420,9 +460,9 @@ function openChecklistScreen() {
 }
 
 function resumeTrip(tripId) {
-  const trip = trips.find((entry) => entry.id === tripId && entry.status === "active");
+  const trip = trips.find((entry) => entry.id === tripId);
   if (!trip) {
-    console.error(`Could not resume active trip ${tripId}.`);
+    console.error(`Could not resume trip ${tripId}.`);
     return;
   }
 
@@ -436,51 +476,66 @@ function resumeTrip(tripId) {
   displayChecklistScreen();
 }
 
-function setChecklistItemChecked(itemId, isChecked) {
-  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
-  if (!currentTrip || !checklist) {
-    console.error(`Could not update checklist item ${itemId} without an active checklist.`);
+function setChecklistItemChecked(itemId, isChecked, trip = currentTrip) {
+  const checklist = trip && checklists.find((entry) => entry.id === trip.checklistId);
+  if (!trip || !checklist) {
+    console.error(`Could not update checklist item ${itemId} without a valid trip.`);
     return;
   }
 
+  const checkedItemIds = new Set(trip.checkedIds);
   if (isChecked) {
-    checklistState.checkedItemIds.add(itemId);
+    checkedItemIds.add(itemId);
   } else {
-    checklistState.checkedItemIds.delete(itemId);
+    checkedItemIds.delete(itemId);
+  }
+  trip.checkedIds = Array.from(checkedItemIds);
+
+  const isCurrentTrip = currentTrip && currentTrip.id === trip.id;
+  if (isCurrentTrip) {
+    checklistState.checkedItemIds = checkedItemIds;
+    const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
+      .find((row) => row.dataset.itemId === itemId);
+    if (itemRow) {
+      itemRow.setAttribute("aria-checked", String(isChecked));
+      itemRow.querySelector(".item-checkbox").textContent = isChecked ? "✓" : "";
+    }
   }
 
-  const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
-    .find((row) => row.dataset.itemId === itemId);
-  if (itemRow) {
-    itemRow.setAttribute("aria-checked", String(isChecked));
-    itemRow.querySelector(".item-checkbox").textContent = isChecked ? "✓" : "";
+  const saved = saveTrips();
+  if (saved && isCurrentTrip) {
+    showSavedStatus();
+    updateChecklistProgress(checklist);
   }
-
-  persistCurrentTripState();
-  updateChecklistProgress(checklist);
 }
 
 function toggleChecklistItem(itemRow) {
   setChecklistItemChecked(itemRow.dataset.itemId, !checklistState.checkedItemIds.has(itemRow.dataset.itemId));
 }
 
-function hideChecklistItemForTrip(itemId) {
-  const checklist = currentTrip && checklists.find((entry) => entry.id === currentTrip.checklistId);
-  if (!currentTrip || !checklist || !getChecklistItems(checklist).some((entry) => entry.itemId === itemId)) {
+function hideChecklistItemForTrip(itemId, trip = currentTrip) {
+  const checklist = trip && checklists.find((entry) => entry.id === trip.checklistId);
+  if (!trip || !checklist || !getChecklistItemsForTrip(checklist, trip).some((entry) => entry.itemId === itemId)) {
     return;
   }
 
-  if (!currentTrip.removedIds.includes(itemId)) {
-    currentTrip.removedIds.push(itemId);
+  if (!trip.removedIds.includes(itemId)) {
+    trip.removedIds.push(itemId);
   }
-  const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
-    .find((row) => row.dataset.itemId === itemId);
-  if (itemRow) {
-    itemRow.closest(".checklist-item-entry").remove();
+  const isCurrentTrip = currentTrip && currentTrip.id === trip.id;
+  if (isCurrentTrip) {
+    const itemRow = Array.from(document.querySelectorAll(".checklist-item"))
+      .find((row) => row.dataset.itemId === itemId);
+    if (itemRow) {
+      itemRow.closest(".checklist-item-entry").remove();
+    }
   }
 
-  persistCurrentTripState();
-  updateChecklistProgress(checklist);
+  const saved = saveTrips();
+  if (saved && isCurrentTrip) {
+    showSavedStatus();
+    updateChecklistProgress(checklist);
+  }
 }
 
 function toggleChecklistCategory(categoryHeader) {
@@ -574,6 +629,7 @@ function startNewTrip() {
   }
 
   currentTrip = null;
+  checklistState.tripId = null;
   departureDraft.checklistId = null;
   departureDraft.departureISO = null;
   dateInput.value = "";
@@ -590,6 +646,40 @@ function startNewTrip() {
   document.querySelector(".trip-card").focus();
 }
 
+function completeCurrentTrip() {
+  if (!currentTrip) {
+    console.error("Could not complete a trip because no trip is active.");
+    return;
+  }
+
+  if (!window.confirm("Mark this trip as done?")) {
+    return;
+  }
+
+  const trip = currentTrip;
+  const previousStatus = trip.status;
+  trip.status = "done";
+  if (!saveTrips()) {
+    trip.status = previousStatus;
+    return;
+  }
+
+  currentTrip = null;
+  checklistState.tripId = null;
+  departureDraft.checklistId = null;
+  departureDraft.departureISO = null;
+  dateInput.value = "";
+  timeInput.value = "";
+  updateDeparture();
+  checklistCountdownPill.hidden = true;
+  checklistCountdownText.textContent = "";
+  checklistView.hidden = true;
+  selectScreen.hidden = false;
+  window.dispatchEvent(new Event("packngo:leave-trip"));
+  updateMyTripsButton();
+  document.querySelector(".trip-card").focus();
+}
+
 function openTripsSheet() {
   renderMyTrips();
   tripsOverlay.hidden = false;
@@ -601,6 +691,10 @@ function closeTripsSheet(restoreFocus = true) {
   if (restoreFocus) {
     myTripsButton.focus();
   }
+}
+
+function closeTripCapPanel() {
+  tripCapOverlay.hidden = true;
 }
 
 function deleteMyTrip(tripId) {
@@ -684,6 +778,16 @@ tripsOverlay.addEventListener("click", (event) => {
     closeTripsSheet();
   }
 });
+tripCapOverlay.addEventListener("click", (event) => {
+  if (event.target === tripCapOverlay) {
+    closeTripCapPanel();
+    startPackingButton.focus();
+  }
+});
+manageTripsButton.addEventListener("click", () => {
+  closeTripCapPanel();
+  openTripsSheet();
+});
 tripsList.addEventListener("click", (event) => {
   const deleteButton = event.target.closest("[data-delete-trip-id]");
   if (deleteButton) {
@@ -699,6 +803,9 @@ tripsList.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !tripsOverlay.hidden) {
     closeTripsSheet();
+  } else if (event.key === "Escape" && !tripCapOverlay.hidden) {
+    closeTripCapPanel();
+    startPackingButton.focus();
   }
 });
 
@@ -712,6 +819,7 @@ backToDepartureButton.addEventListener("click", () => {
 });
 
 startPackingButton.addEventListener("click", openChecklistScreen);
+donePackingButton.addEventListener("click", completeCurrentTrip);
 startNewTripButton.addEventListener("click", startNewTrip);
 updateTripCardItemCounts();
 updateMyTripsButton();

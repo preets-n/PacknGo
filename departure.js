@@ -90,6 +90,7 @@ function openDepartureScreen(tripId) {
 
   if (currentTrip && currentTrip.checklistId !== selectedTrip.id) {
     currentTrip = null;
+    checklistState.tripId = null;
   }
 
   if (currentTrip && currentTrip.checklistId === selectedTrip.id) {
@@ -209,6 +210,7 @@ checklistList.addEventListener("keydown", (event) => {
 
 document.querySelector("#back-to-select").addEventListener("click", () => {
   currentTrip = null;
+  checklistState.tripId = null;
   departureDraft.checklistId = null;
   departureDraft.departureISO = null;
   dateInput.value = "";
