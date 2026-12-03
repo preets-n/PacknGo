@@ -37,8 +37,28 @@ body {
   text-align: center;
 }
 
+.global-brand {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.global-brand-wordmark {
+  font-family: "Jost", sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.global-brand--stacked {
+  flex-direction: column;
+  gap: 3px;
+}
+
 .brand-header {
-  margin-bottom: 20px;
+  margin-bottom: 0;
 }
 
 .brand-icon {
@@ -55,6 +75,11 @@ body {
   line-height: 1.2;
 }
 
+.landing-brand-dots {
+  justify-content: center;
+  margin-top: 8px;
+}
+
 .brand-tagline {
   margin: 4px 0 0;
   color: var(--muted);
@@ -64,14 +89,13 @@ body {
 
 .brand-dots {
   display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 18px;
+  align-items: center;
+  gap: 6px;
 }
 
 .brand-dot {
-  width: 9px;
-  height: 9px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
 }
 
@@ -129,6 +153,15 @@ h1 {
   border-left: 5px solid var(--trip-color);
   border-radius: 16px;
   background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.trip-card:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--blueberry);
+  outline-offset: 3px;
 }
 
 .trip-icon {
@@ -166,6 +199,149 @@ h1 {
   color: var(--ink);
   font-size: 28px;
   line-height: 1;
+}
+
+.departure-screen {
+  display: grid;
+  align-content: start;
+}
+
+.back-button {
+  display: inline-flex;
+  width: fit-content;
+  min-width: 44px;
+  height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: "Figtree", sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+
+.back-arrow {
+  font-size: 24px;
+}
+
+.selected-trip {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.countdown-pill {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 8px 13px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.countdown-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--honey);
+}
+
+.departure-hint {
+  margin: 10px 0 24px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.departure-fields {
+  display: grid;
+  gap: 16px;
+}
+
+.departure-field {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.departure-field input {
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.calendar-note {
+  display: grid;
+  gap: 4px;
+  margin: 22px 0;
+  padding: 14px 16px;
+  border-left: 4px solid var(--blueberry);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--blueberry);
+  line-height: 1.45;
+}
+
+.calendar-note span {
+  font-size: 14px;
+}
+
+.primary-button {
+  width: 100%;
+  min-height: 56px;
+  padding: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--apricot);
+  color: var(--surface);
+  font-family: "Jost", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  background: var(--faint);
+  cursor: not-allowed;
+}
+
+.placeholder-card {
+  margin-top: 20px;
+  padding: 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.placeholder-card h2 {
+  margin: 0 0 12px;
+  font-family: "Jost", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.placeholder-card p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none !important;
 }
 
 @media (max-width: 420px) {
