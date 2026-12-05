@@ -337,7 +337,7 @@ input:focus-visible {
   cursor: pointer;
 }
 .field-note {
-  margin: 0 0 30px;      /* the gap you set on the slider — change this one number only */
+  margin: 0 0 30px;      /* keeps "Let's pack" clearly separate from the note */
   font-size: 13px;
   line-height: 1.5;
   color: var(--muted);
