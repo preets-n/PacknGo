@@ -325,7 +325,7 @@ input:focus-visible {
 
 .calendar-button {
   width: 100%;
-  min-height: 48px;      
+  min-height: 48px;   
   margin: 22px 0 8px;
   padding: 12px 16px;
   border: 1.5px solid var(--blueberry);
@@ -336,13 +336,7 @@ input:focus-visible {
   font-weight: 600;
   cursor: pointer;
 }
-.field-note {
-  margin: 0 0 30px;      /* keeps "Let's pack" clearly separate from the note */
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-  text-align: center;
-}
+
 .calendar-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -356,6 +350,14 @@ input:focus-visible {
   font-size: 13px;
   font-weight: 500;
   text-align: left;
+}
+
+.field-note {
+  margin: 0 0 30px;      /* keeps "Let's pack" clearly separate from the note */
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
 }
 
 .primary-button {
