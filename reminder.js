@@ -75,6 +75,7 @@ function createReminderAction(action, label, className, itemId) {
 function showReminderItems(request, uncheckedItems) {
   if (reminderOverlay.hidden) {
     reminderReturnFocus = document.activeElement;
+    pushAppHistoryRoute(Object.assign({}, getAppHistoryRoute() || {}, { sheet: "reminder" }));
   }
 
   reminderState.current = {
@@ -118,6 +119,7 @@ function showReminderItems(request, uncheckedItems) {
 function showPackedCelebration(request, trip) {
   if (reminderOverlay.hidden) {
     reminderReturnFocus = document.activeElement;
+    pushAppHistoryRoute(Object.assign({}, getAppHistoryRoute() || {}, { sheet: "reminder" }));
   }
 
   reminderState.current = {
@@ -134,9 +136,23 @@ function showPackedCelebration(request, trip) {
   reminderOkButton.focus();
 }
 
-function finishCurrentReminder() {
+function minimizeReminderSheet() {
+  if (reminderOverlay.hidden) return;
+  const route = getAppHistoryRoute();
+  if (route && route.sheet === "reminder") return window.history.back();
+  const current = reminderState.current;
+  const schedule = current && reminderState.tripSchedules.get(current.tripId);
+  if (current && current.mode !== "celebration" && schedule) {
+    const snoozeUntil = Date.now() + REMINDER_SNOOZE_TIME_MS;
+    current.activeItemIds.forEach((itemId) => schedule.snoozedItemIds.set(itemId, snoozeUntil));
+    scheduleNextSnoozedReminder();
+  }
   closeReminderSheet();
   drainReminderQueue();
+}
+
+function finishCurrentReminder() {
+  minimizeReminderSheet();
 }
 
 function removeReminderItem(itemId, card) {
