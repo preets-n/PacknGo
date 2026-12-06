@@ -60,6 +60,10 @@ function navigateBackInApp() {
 }
 
 function restoreAppHistoryRoute(route) {
+  if ((!route || route.sheet !== "reminder") && !reminderOverlay.hidden) {
+    minimizeReminderSheet();
+  }
+
   if (!route || route.screen === "select") {
     const returningFromTripsSheet = !tripsOverlay.hidden;
     currentTrip = null;
