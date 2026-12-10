@@ -7,6 +7,8 @@ const reminderTitle = document.querySelector("#reminder-title");
 const reminderSubtitle = document.querySelector("#reminder-subtitle");
 const reminderItems = document.querySelector("#reminder-items");
 const reminderOkButton = document.querySelector("#reminder-ok");
+const reminderShowButton = document.querySelector("#show-reminder");
+const reminderCount = document.querySelector("#reminder-count");
 
 const reminderState = {
   tripSchedules: new Map(),
@@ -141,19 +143,29 @@ function minimizeReminderSheet() {
   const route = getAppHistoryRoute();
   if (route && route.sheet === "reminder") return window.history.back();
   const current = reminderState.current;
-  const schedule = current && reminderState.tripSchedules.get(current.tripId);
-  if (current && current.mode !== "celebration" && schedule) {
-    const snoozeUntil = Date.now() + REMINDER_SNOOZE_TIME_MS;
-    current.activeItemIds.forEach((itemId) => schedule.snoozedItemIds.set(itemId, snoozeUntil));
-    scheduleNextSnoozedReminder();
-  }
+  const trip = current && getReminderTrip(current.tripId, current.scheduleKey);
+  const count = trip ? getUncheckedReminderItems(trip, current.activeItemIds).length : 0;
+  if (!count) return finishCurrentReminder();
+  reminderCount.textContent = count;
+  reminderOverlay.hidden = true;
+  reminderShowButton.hidden = false;
+}
+
+function finishCurrentReminder() {
+  reminderShowButton.hidden = true;
   closeReminderSheet();
   drainReminderQueue();
 }
 
-function finishCurrentReminder() {
-  minimizeReminderSheet();
-}
+document.querySelector("#minimize-reminder").addEventListener("click", minimizeReminderSheet);
+reminderShowButton.addEventListener("click", () => {
+  const current = reminderState.current;
+  const trip = current && getReminderTrip(current.tripId, current.scheduleKey);
+  const items = trip ? getUncheckedReminderItems(trip, current.activeItemIds) : [];
+  if (!items.length) return finishCurrentReminder();
+  reminderShowButton.hidden = true;
+  showReminderItems(current, items);
+});
 
 function removeReminderItem(itemId, card) {
   reminderState.current.activeItemIds = reminderState.current.activeItemIds.filter((activeId) => activeId !== itemId);
@@ -178,7 +190,7 @@ function enqueueReminder(request) {
 }
 
 function drainReminderQueue() {
-  if (!reminderOverlay.hidden) {
+  if (!reminderOverlay.hidden || !reminderShowButton.hidden) {
     return;
   }
 

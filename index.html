@@ -139,13 +139,17 @@
         aria-describedby="reminder-subtitle"
         tabindex="-1"
       >
-        <h2 class="reminder-title" id="reminder-title"></h2>
+        <div class="trips-sheet-header">
+          <h2 class="reminder-title" id="reminder-title"></h2>
+          <button class="trips-close-button" id="minimize-reminder" type="button">Minimize</button>
+        </div>
         <p class="reminder-subtitle" id="reminder-subtitle">Still unchecked — did you grab these?</p>
         <div class="reminder-items" id="reminder-items"></div>
         <button class="reminder-ok-button" id="reminder-ok" type="button" hidden>OK</button>
       </section>
     </div>
 
+    <button class="trips-close-button reminder-show-button" id="show-reminder" type="button" hidden>Show reminder · <span id="reminder-count">3</span> left</button>
     <div class="reminder-overlay trips-overlay" id="trips-overlay" hidden>
       <section
         class="reminder-sheet trips-sheet"

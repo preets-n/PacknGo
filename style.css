@@ -668,7 +668,16 @@ input:focus-visible {
   padding: 24px 20px;
   border-radius: 24px 24px 0 0;
   background: var(--linen);
-  animation: reminder-sheet-rise 220ms ease-out;
+  animation: none;
+}
+
+.reminder-show-button {
+  position: fixed;
+  z-index: 9;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
 .trips-sheet-header {
