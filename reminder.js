@@ -177,6 +177,8 @@ function minimizeReminderSheet() {
 
 function finishCurrentReminder() {
   reminderShowButton.hidden = true;
+  const route = getAppHistoryRoute();
+  if (route && route.sheet === "reminder") { window.history.back(); return; }
   closeReminderSheet();
   drainReminderQueue();
 }

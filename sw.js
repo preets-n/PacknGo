@@ -1,4 +1,4 @@
-const CACHE_NAME = "packngo-v4";
+const CACHE_NAME = "packngo-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
