@@ -668,7 +668,7 @@ input:focus-visible {
   padding: 24px 20px;
   border-radius: 24px 24px 0 0;
   background: var(--linen);
-  animation: none;
+  animation: reminder-sheet-rise 220ms ease-out;
 }
 
 .reminder-show-button {
@@ -889,7 +889,7 @@ input:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .reminder-sheet {
-    animation: reminder-sheet-rise 220ms ease-out;
+    animation: none;
   }
 
   .saved-status--visible {
