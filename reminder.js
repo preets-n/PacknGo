@@ -36,6 +36,23 @@ function getReminderTripTitle(trip) {
   return trip.nickname && trip.nickname.trim() ? trip.nickname.trim() : checklist.name;
 }
 
+function getReminderTimeLeft(trip) {
+  return new Date(trip.departureISO).getTime() - Date.now();
+}
+
+function getReminderTitle(trip) {
+  const name = getReminderTripTitle(trip);
+  const remaining = getReminderTimeLeft(trip);
+  if (remaining <= -60000) {
+    const minutes = Math.floor(-remaining / 60000);
+    return `${name}: You left ${minutes} minute${minutes === 1 ? "" : "s"} ago.`;
+  }
+  if (remaining < 60000) return `${name}: Time to go!`;
+  const unit = remaining < 3600000 ? "minute" : "hour";
+  const amount = unit === "minute" ? Math.ceil(remaining / 60000) : Math.round(remaining / 3600000);
+  return `${name}: ${amount} ${unit}${amount === 1 ? "" : "s"} to go!`;
+}
+
 function closeReminderSheet() {
   reminderOverlay.hidden = true;
   reminderItems.replaceChildren();
@@ -87,6 +104,8 @@ function showReminderItems(request, uncheckedItems) {
     activeItemIds: uncheckedItems.map(({ itemId }) => itemId)
   };
   reminderItems.replaceChildren();
+  const trip = getReminderTrip(request.tripId, request.scheduleKey);
+  const timeLeft = getReminderTimeLeft(trip);
 
   uncheckedItems.forEach(({ item, itemId }) => {
     const card = document.createElement("article");
@@ -101,16 +120,21 @@ function showReminderItems(request, uncheckedItems) {
     actions.className = "reminder-actions";
     actions.append(
       createReminderAction("packed", "Packed it", "reminder-action-packed", itemId),
-      createReminderAction("not-bringing", "Not bringing it", "reminder-action-not-bringing", itemId),
-      createReminderAction("snooze", "Remind in 10 min", "reminder-action-snooze", itemId)
+      createReminderAction("not-bringing", "Not bringing it", "reminder-action-not-bringing", itemId)
     );
+    if (timeLeft >= 60000) {
+      const delay = Math.min(REMINDER_SNOOZE_TIME_MS, timeLeft);
+      const minutes = Math.floor(delay / 60000);
+      const snooze = createReminderAction("snooze", `Remind in ${minutes} min`, "reminder-action-snooze", itemId);
+      if (delay < REMINDER_SNOOZE_TIME_MS) snooze.dataset.snoozeUntil = trip.departureISO;
+      actions.append(snooze);
+    }
 
     card.append(itemName, actions);
     reminderItems.append(card);
   });
 
-  const trip = getReminderTrip(request.tripId, request.scheduleKey);
-  reminderTitle.textContent = `${getReminderTripTitle(trip)} — 30 minutes to go!`;
+  reminderTitle.textContent = getReminderTitle(trip);
   reminderSubtitle.textContent = "Still unchecked — did you grab these?";
   reminderSubtitle.hidden = false;
   reminderOkButton.hidden = true;
@@ -303,6 +327,15 @@ function syncReminderSchedules() {
 }
 
 function checkReminderClock() {
+  if (!reminderShowButton.hidden) {
+    const current = reminderState.current;
+    const trip = current && getReminderTrip(current.tripId, current.scheduleKey);
+    const items = trip && getUncheckedReminderItems(trip, current.activeItemIds);
+    if (!trip || Date.now() >= new Date(trip.departureISO).getTime() || !items.length) {
+      reminderShowButton.hidden = true;
+      closeReminderSheet();
+    } else reminderCount.textContent = items.length;
+  }
   syncReminderSchedules();
   processDueSnoozedItems();
 
@@ -359,7 +392,8 @@ reminderItems.addEventListener("click", (event) => {
     schedule.snoozedItemIds.delete(itemId);
     scheduleNextSnoozedReminder();
   } else if (action === "snooze") {
-    schedule.snoozedItemIds.set(itemId, Date.now() + REMINDER_SNOOZE_TIME_MS);
+    const snoozeUntil = actionButton.dataset.snoozeUntil;
+    schedule.snoozedItemIds.set(itemId, snoozeUntil ? new Date(snoozeUntil).getTime() : Date.now() + REMINDER_SNOOZE_TIME_MS);
     scheduleNextSnoozedReminder();
   }
 
@@ -367,5 +401,14 @@ reminderItems.addEventListener("click", (event) => {
 });
 
 reminderOkButton.addEventListener("click", finishCurrentReminder);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || reminderShowButton.hidden) return;
+  checkReminderClock();
+  if (reminderShowButton.hidden) return;
+  const current = reminderState.current;
+  const trip = getReminderTrip(current.tripId, current.scheduleKey);
+  reminderShowButton.hidden = true;
+  showReminderItems(current, getUncheckedReminderItems(trip, current.activeItemIds));
+});
 window.setInterval(checkReminderClock, 30000);
 checkReminderClock();
